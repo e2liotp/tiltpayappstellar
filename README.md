@@ -1,89 +1,205 @@
-# Tilt Pay — POC (Stellar Testnet)
+# Tilt Pay — Stellar Integration
 
-Proof of concept d'une app de paiement mobile ("Tilt Pay") sur le réseau **Stellar Testnet**, construit pour accompagner une demande de grant. Web app mobile-first (React + Vite), sans backend applicatif : tout passe directement par les briques officielles de l'écosystème Stellar.
+<div align="center">
+  <img src="https://tilt-pay.com/logo.png" alt="Tilt Pay" width="120"/>
+  
+  **Universal contactless payment infrastructure built on Stellar**
+  
+  [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+  [![Stellar](https://img.shields.io/badge/Built%20on-Stellar-black?logo=stellar)](https://stellar.org)
+  [![Soroban](https://img.shields.io/badge/Smart%20Contracts-Soroban-orange)](https://soroban.stellar.org)
+  [![Live](https://img.shields.io/badge/Status-Live%20%7C%201%2C045%20users-green)](https://tilt-pay.com)
+</div>
 
-## Briques Stellar utilisées
+---
 
-Le grant demandant explicitement de s'appuyer sur les outils de l'écosystème Stellar, voici ce qui est réellement branché (pas de simulation) :
+## Overview
 
-| Brique | Usage dans ce POC |
-|---|---|
-| **Soroban** (smart contracts) | `contracts/tiltpay-token` : un contrat Rust SEP-41 (fungible token) écrit à la main, compilé en wasm et **déployé sur Testnet**. Le "USDC" de l'app est ce contrat — balances, transferts et mint passent par des invocations de contrat (Soroban RPC), pas par des paiements Horizon classiques. |
-| **`stellar-cli`** | Utilisé pour compiler (`stellar contract build`), déployer (`stellar contract deploy`), initialiser/miner (`stellar contract invoke`) et générer les bindings TypeScript (`stellar contract bindings typescript`) du contrat. |
-| **`@stellar/stellar-sdk`** | SDK client (v16) : génération de wallets, paiements XLM classiques via Horizon, appels au contrat Soroban via `contract.Client`/`AssembledTransaction`, décodage d'événements RPC. |
-| **Stellar Wallets Kit** ([stellarwalletskit.dev](https://stellarwalletskit.dev/)) | `src/lib/walletsKit.ts` : permet de connecter un wallet **Freighter** ou **xBull** existant en alternative au flow "numéro de téléphone" — utile pour tester avec un wallet testnet déjà en main. Fun fact : c'est la même lib qu'utilise [lab.stellar.org](https://lab.stellar.org/). |
-| **Stellar Laboratory** ([lab.stellar.org](https://lab.stellar.org/)) | Utilisé pendant le dev pour inspecter les transactions/XDR du contrat déployé (le lien est directement fourni par `stellar contract deploy`, ex: `lab.stellar.org/r/testnet/contract/CAEB...`). Outil de debug, pas une dépendance de l'app. |
-| **Friendbot / Horizon Testnet** | Financement initial en XLM des nouveaux wallets, paiements XLM classiques, historique des transactions XLM. |
+Tilt Pay is a live mobile payment application enabling **contactless Tap-to-Pay** between smartphones via BLE/NFC, instant global transfers via payment tags, and built-in USD/EUR virtual bank accounts.
 
-**Scaffold Stellar** : le générateur de projet complet (`stellar scaffold init`) n'a pas été utilisé pour ne pas casser le frontend React/Vite déjà en place, mais l'esprit de l'outil — contrat Rust versionné + bindings TypeScript générés automatiquement via `stellar contract bindings typescript` — est bien celui suivi ici (voir `src/contracts/tiltpay-usdc/`, généré puis importé tel quel dans l'app).
+This repository documents and implements Tilt Pay's full migration of its settlement and wallet infrastructure to the **Stellar network**, replacing the original Solana-based architecture.
 
-## Fonctionnalités
+### Current Traction (as of August 2026)
+- **1,045** registered users
+- **$30,000** total payment volume processed
+- **194** completed contactless Tap-to-Pay transactions
+- **20+** new organic users per day
+- Live on iOS (June 2026) and Android (April 2026)
 
-- **Connexion / création de compte par numéro de téléphone** (aucun mot de passe). Le code OTP est simulé et affiché à l'écran (aucun vrai SMS envoyé).
-- **Alternative** : connexion directe à un wallet existant (Freighter/xBull) via Stellar Wallets Kit, sans passer par le téléphone.
-- Création automatique d'un compte Stellar (paire de clés), financement en XLM via Friendbot, mint initial de 250 USDC via le contrat Soroban.
-- Écran "Ton wallet est prêt" (inspiré des captures fournies), avec sauvegarde optionnelle de la clé secrète.
-- Tableau de bord : solde total, actifs XLM/USDC, bouton "Ajouter" (faucet de test via le contrat), activité récente.
-- **Envoi** de XLM (Horizon classique) ou USDC (contrat Soroban) vers une adresse Stellar (`G...`), écran de revue, lien Stellar Expert.
-- **Réception** : adresse + QR code, valable pour les deux actifs.
-- Historique des transactions, fusionnant paiements Horizon (XLM) et événements de contrat Soroban (USDC).
-- Profil (export clé secrète pour les wallets custodiaux, déconnexion, reset démo).
+---
 
-## Le contrat Soroban (`contracts/tiltpay-token`)
+## Architecture Overview
 
-Contrat Rust utilisant `soroban-sdk`, implémentant l'interface SEP-41 (token fongible) : `initialize`, `mint` (admin uniquement — c'est notre faucet de démo), `transfer`, `transfer_from`, `approve`/`allowance`, `burn`/`burn_from`, `balance`, `decimals`/`name`/`symbol`. 5 tests unitaires (`contracts/tiltpay-token/src/test.rs`) couvrent mint, transfer, solde insuffisant, approve/transfer_from et les métadonnées.
+Tilt Pay on Stellar is composed of **four integrated layers**:
 
-Déployé sur Testnet : `CAEBMZXXVRVA6HDA2WMZY7UCJSUS4AORXYCTHIOEUGUES2NNHFWP2YV5` (admin = l'émetteur de démo ci-dessous).
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                         TILT PAY APP                                │
+│                    (React Native — iOS & Android)                    │
+└───────────┬─────────────────────┬───────────────────────────────────┘
+            │                     │
+            ▼                     ▼
+┌───────────────────┐   ┌─────────────────────┐
+│   PRIVY WALLET    │   │   SOROBAN CONTRACTS  │
+│  Non-custodial    │   │   Tap-to-Pay NFC/BLE │
+│  Stellar wallets  │   │   USDC settlement    │
+│  via phone/email  │   │   Fee logic          │
+└───────────┬───────┘   └──────────┬───────────┘
+            │                      │
+            └──────────┬───────────┘
+                       │
+                       ▼
+         ┌─────────────────────────┐
+         │     STELLAR NETWORK     │
+         │    Horizon API          │
+         │    Stellar DEX          │
+         └──────┬──────────┬───────┘
+                │          │
+     ┌──────────▼──┐   ┌───▼──────────────┐
+     │   BRIDGE    │   │    DEFINDEX       │
+     │ (by Stripe) │   │  USDC Yield Vaults│
+     │ USD/EUR ↔   │   │  Automated APY    │
+     │ USDC on/off │   │  ~5% for users    │
+     │ ramp        │   └───────────────────┘
+     └──────┬──────┘
+            │          ┌───────────────────┐
+            │          │  STELLAR BROKER   │
+            │          │  In-app DEX swaps │
+            │          │  USDC/XLM/EURC    │
+            │          └───────────────────┘
+```
 
-Pour rebuild/redéployer :
+---
+
+## Integrations
+
+| Integration | Purpose | Status |
+|-------------|----------|--------|
+| [Privy](docs/privy-integration.md) | Non-custodial embedded wallets | 🟡 In progress |
+| [Bridge by Stripe](docs/bridge-integration.md) | USD/EUR virtual accounts + on/off-ramp | 🟡 In progress |
+| [DeFindex](docs/defindex-integration.md) | Automated USDC yield strategies | 🟡 In progress |
+| [Stellar Broker](docs/stellar-broker-integration.md) | In-app asset swaps on Stellar DEX | 🟡 In progress |
+| [Soroban Tap-to-Pay](docs/tap-to-pay.md) | NFC/BLE contactless payment contracts | 🟡 In progress |
+
+---
+
+## Repository Structure
+
+```
+tiltpay-stellar/
+├── README.md                          # This file
+├── ARCHITECTURE.md                    # Deep technical architecture
+├── contracts/                         # Soroban smart contracts (Rust)
+│   ├── src/
+│   │   ├── tap_to_pay.rs              # Core Tap-to-Pay contract
+│   │   ├── fee_manager.rs             # Fee deduction logic (75-100 bps)
+│   │   └── lib.rs
+│   └── Cargo.toml
+├── sdk/                               # Tilt Pay TypeScript SDK
+│   ├── src/
+│   │   ├── wallet.ts                  # Privy wallet integration
+│   │   ├── payment.ts                 # Tap-to-Pay transaction builder
+│   │   ├── onramp.ts                  # Bridge on/off-ramp
+│   │   ├── yield.ts                   # DeFindex yield management
+│   │   └── swap.ts                    # Stellar Broker swaps
+│   └── package.json
+├── docs/
+│   ├── privy-integration.md
+│   ├── bridge-integration.md
+│   ├── defindex-integration.md
+│   ├── stellar-broker-integration.md
+│   ├── tap-to-pay.md
+│   └── data-flow.md                   # Full transaction data flows
+└── .github/
+    └── workflows/
+        └── test.yml
+```
+
+---
+
+## Quick Start
+
+### Prerequisites
+- Node.js v18+
+- Rust + Soroban CLI
+- Stellar testnet account
+
+### Install SDK
 ```bash
-cd contracts/tiltpay-token
-cargo test                                            # tests unitaires (host local)
-cargo build --target wasm32v1-none --release          # build wasm
-stellar contract deploy \
-  --wasm ../../target/wasm32v1-none/release/tiltpay_token.wasm \
-  --source tiltpay-issuer --network testnet --alias tiltpay-usdc
-stellar contract bindings typescript \
-  --contract-id tiltpay-usdc --network testnet \
-  --output-dir ../../src/contracts/tiltpay-usdc --overwrite
+npm install @tiltpay/stellar-sdk
 ```
 
-Note toolchain : nécessite Rust 1.84+ et la cible `wasm32v1-none` (`rustup target add wasm32v1-none`) — la cible `wasm32-unknown-unknown` classique n'est plus supportée par l'environnement Soroban avec les compilateurs Rust récents.
+### Create a wallet
+```typescript
+import { TiltPayWallet } from '@tiltpay/stellar-sdk';
 
-## Choix techniques importants
+const wallet = await TiltPayWallet.create({
+  method: 'phone',        // 'phone' | 'email' | 'social'
+  identifier: '+33612345678',
+});
 
-- **Stack** : React + TypeScript + Vite, `@stellar/stellar-sdk` v16, `react-router-dom`, `qrcode.react`, `@creit.tech/stellar-wallets-kit`. Web app mobile-first plutôt que React Native, pour un POC rapide à partager (lien navigateur) — voir `.claude/launch.json` pour lancer le serveur de dev.
-- **Émetteur/admin de démo** : le contrat est administré par un compte testnet dédié (voir `src/lib/config.ts`), financé une fois via Friendbot, dont la clé secrète est volontairement embarquée côté client — acceptable uniquement parce qu'il s'agit d'un compte testnet sans aucune valeur réelle et que l'app n'a pas de backend. Ne jamais reproduire ça avec une clé admin mainnet.
-- **Deux modes de wallet** : (1) custodial "par téléphone" — clé secrète générée et stockée en `localStorage` (`src/lib/storage.ts`), signature locale ; (2) externe via Stellar Wallets Kit — la clé ne quitte jamais Freighter/xBull, l'app ne fait que demander une signature. Les deux implémentent la même interface `Signer` (`src/lib/signer.ts`), donc `sendPayment`/`transferUsdc` ne savent pas à qui elles parlent.
-- **OTP simulé** : le code à 6 chiffres est généré côté client et affiché directement dans une bannière — remplaçable par un vrai provider SMS sans changer le reste du flux (voir `src/screens/OtpVerify.tsx`).
-- **Fenêtre d'activité Soroban** : `getEvents` sur le RPC public testnet retourne silencieusement 0 résultat si la plage demandée dépasse ~10-11k ledgers (constaté empiriquement, alors que la rétention annoncée est ~7 jours) — `lib/sorobanUsdc.ts` reste volontairement sous cette limite (9000 ledgers, ~12h) pour l'historique récent.
-
-## Lancer le projet
-
-```bash
-npm install
-npm run dev
+// Returns a funded Stellar testnet wallet — no seed phrase exposed
+console.log(wallet.publicKey); // GXXXXX...
 ```
 
-Puis ouvrir l'URL affichée (idéalement dans un viewport mobile — le layout est contraint à 430px de large).
+### Send a Tap-to-Pay payment
+```typescript
+import { TapToPay } from '@tiltpay/stellar-sdk';
 
-## Structure
+const payment = await TapToPay.send({
+  from: wallet,
+  to: recipientPublicKey,   // Discovered via BLE
+  amount: '25.00',
+  asset: 'USDC',
+});
+
+console.log(payment.hash);  // Stellar transaction hash
+```
+
+---
+
+## How Tap-to-Pay Works
 
 ```
-contracts/tiltpay-token/   # Contrat Soroban (Rust) : le token USDC de démo
-src/
-  contracts/tiltpay-usdc/  # Bindings TypeScript générés par stellar-cli pour le contrat
-  lib/                     # config, Horizon/XLM (stellar.ts), contrat Soroban (sorobanUsdc.ts),
-                            # Signer unifié (signer.ts), Wallets Kit (walletsKit.ts), storage.ts
-  context/                 # WalletContext : session téléphone OU wallet externe, soldes
-  screens/                 # Welcome, PhoneEntry, OtpVerify, WalletReady, Home, Send, Receive, Activity, Settings
-  components/              # MobileFrame, BottomNav, Toast
+[PAYER PHONE]                    [RECIPIENT PHONE]
+      │                                 │
+      │  1. BLE Discovery               │
+      │ ──────────────────────────────► │
+      │                                 │
+      │  2. Exchange Stellar public keys│
+      │ ◄──────────────────────────────►│
+      │                                 │
+      │  3. Payer builds Soroban TX     │
+      │     (USDC transfer + fee)       │
+      │                                 │
+      │  4. Payer signs with Privy key  │
+      │                                 │
+      │  5. Broadcast to Stellar        │
+      │ ─────────────────────────────► [STELLAR NETWORK]
+      │                                 │
+      │  6. Confirmation (~3-5 seconds) │
+      │ ◄─────────────────────────────  │
+      │                                 │
+      │  7. BLE confirmation to both    │
+      │ ──────────────────────────────► │
 ```
 
-## Limites connues (POC)
+---
 
-- Pas de vrai envoi de SMS (OTP affiché à l'écran).
-- Wallet "par téléphone" : clé privée en `localStorage`, sans chiffrement — ne pas utiliser avec de vrais fonds. Le wallet externe (Freighter/xBull) n'a pas ce problème.
-- Le contrat USDC est notre propre déploiement de démo, pas un token USDC "officiel" — le mint via "Ajouter" ne fonctionne qu'avec notre contrat.
-- Pas de gestion multi-device pour le wallet téléphone : il est lié au navigateur/appareil où il a été créé (stocké en local, par numéro de téléphone).
-- Je n'ai pas pu tester visuellement le flow "Connecter un wallet existant" dans un vrai navigateur avec l'extension Freighter/xBull installée (limite de l'environnement de dev utilisé pour ce POC) — la logique de signature a été validée par les tests du contrat et par des transactions réelles sur testnet avec le wallet custodial, mais pas ce chemin de connexion spécifique.
+## SCF Grant Application
+
+This repository supports Tilt Pay's submission to the **Stellar Community Fund (SCF)** Integration Track.
+
+**Grant requested:** $115,000  
+**4 tranches:** Architecture ($11.5K) → MVP ($51.75K) → Testnet ($34.5K) → Mainnet ($17.25K)
+
+For full details see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## Contact
+
+- **Website:** [tilt-pay.com](https://tilt-pay.com)
+- **Business:** business@tilt-pay.com
+- **Twitter/X:** [@tiltpayapp](https://twitter.com/tiltpayapp)
+- **Tilt Pay, Inc.** — Delaware, USA | Paris, France

@@ -539,3 +539,74 @@ Prior to Stellar migration, Tilt Pay processed transactions on Solana. On-chain 
 - **Program Address:** `7M2eKzLA5Ub3LtoW8vRHFJoCFcYc4KjN3NZKV7CzCdJS`
 - **Explorer:** [Solscan](https://solscan.io/account/7M2eKzLA5Ub3LtoW8vRHFJoCFcYc4KjN3NZKV7CzCdJS)
 - **Metrics Dashboard:** [Google Drive](https://drive.google.com/file/d/10hyJp9az3a5dCIql-RRwUu8aO0KA8xDD/view)
+Monitoring & Observability
+
+Observability is built before mainnet exposure, not after. The full stack is deployed and verified on Stellar testnet during Tranche 2 (Deliverable 3), then activated for production traffic in Tranche 3 (Deliverable 2).
+
+Monitored components
+Component	What is monitored
+Soroban contracts	Contract invocation success/failure, nonce validation, TTL and storage expiry
+Privy wallet creation	Wallet generation success rate, key provisioning failures, onboarding drop-off
+Bridge webhooks	Webhook delivery, retry attempts, vIBAN deposit and withdrawal state changes
+DeFindex vault interactions	Deposit and withdrawal confirmations, share accounting, redemption latency
+Stellar Broker swaps	Quote retrieval, path payment execution, slippage breaches
+Configured alerts
+Alert	Trigger
+Transaction failure rate	Failure rate above 1% over a rolling window
+Settlement latency	Settlement exceeding 5 seconds
+Yield discrepancy	Accrued yield diverging from the vault's published APY
+Wallet creation failure	Any failed Privy wallet provisioning
+Log storage
+
+Soroban contract events are emitted on-chain and indexed by our backend, which persists a structured event log for every contract invocation. Application and integration logs (Privy, Bridge, DeFindex, Stellar Broker) are collected alongside them so a single transaction can be traced end to end across the on-chain and off-chain legs.
+
+Security
+Process
+threat model  →  internal review  →  formal audit  →  remediation  →  mainnet
+   Tranche 2       Tranche 2      Stellar Audit Bank    Tranche 3     Tranche 3
+                                      Tranche 3
+
+No contract reaches Stellar mainnet before the audit is complete and every critical and high-severity finding is remediated.
+
+Threat model
+
+The formal threat model will be published at /security/threat-model.md — To be published during Tranche 2.
+
+Threat categories covered:
+
+Replay attacks — nonce validation on Soroban contract invocations
+Smart contract vulnerabilities — reentrancy, integer overflow, unchecked authorization paths
+Key compromise — Privy embedded wallet key provisioning and recovery failure scenarios
+API failure modes — Bridge and DeFindex outages, partial responses, webhook replay
+DEX front-running — transaction ordering exposure on Stellar Broker path payments
+
+Each category is documented with its mitigation and validated against an internal security checklist signed off before Tranche 3 begins.
+
+On-Chain Footprint
+
+To be populated at mainnet deployment (Tranche 3).
+
+This section will carry the verifiable on-chain record of the grant deliverables. Every entry below is independently checkable on Stellar Explorer.
+
+Soroban contract addresses
+
+Deployed contract addresses will be published here after mainnet deployment.
+
+Contract	Address	Explorer
+Tap-to-Pay settlement	pending mainnet deployment	—
+Payment orchestration	pending mainnet deployment	—
+Stellar wallet addresses (Privy)
+
+A sample of Stellar wallet addresses generated through Privy will be published here as on-chain proof of wallet generation, against the Tranche 3 commitment of a minimum of 50 wallets created.
+
+#	Wallet address	Created
+—	pending mainnet deployment	—
+Tap-to-Pay transaction IDs
+
+Transaction IDs for the first real Tap-to-Pay payments processed on Stellar mainnet will be referenced here, against the Tranche 3 commitment of a minimum of 25 real transactions.
+
+#	Transaction ID	Amount	Date
+—	pending mainnet deployment	—	—
+Measurement window
+
+All Tranche 3 on-chain metrics are measured over a 30-day window following mainnet deployment, and published here for panel ratification.

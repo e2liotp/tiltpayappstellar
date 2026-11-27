@@ -1,9 +1,8 @@
 # Threat model: Tilt Pay Stellar rail
 
 Revision of 2026-11-26 (Tranche 2). It replaces the version of 2026-11-23. A French version with the same content is in
-[`threat-model.fr.md`](threat-model.fr.md); if the two differ, this one prevails. The checklist published in this repository,
-[`docs/security-checklist-tranche2.md`](../docs/security-checklist-tranche2.md) (in French), is the version of 2026-11-23;
-it predates this revision.
+[`threat-model.fr.md`](threat-model.fr.md); if the two differ, this one prevails. The matching checklist, signed on 2026-11-27 with reservations, is
+[`docs/security-checklist-tranche2.md`](../docs/security-checklist-tranche2.md).
 
 **Update of 2026-11-27.** The Tranche 2 backend was deployed to production on 2026-11-27 (according to the deployment
 manifests), after this review, and later changes followed, among them an address lookup by a third party for the bank
@@ -22,8 +21,8 @@ are not published in this repository yet; they are available on request.
   vector or a control has one, its status says **open item**. Missing detail does not mean the risk is low. This public
   version therefore does not list every residual risk.
 - Statements about the code were checked on 2026-11-26 by reading the code at the commits below and by running tests.
-  This revision was prepared with an AI coding assistant. The team has not signed it yet; the checklist published
-  here predates it.
+  This revision was prepared with an AI coding assistant. The team's sign-off, with its reservations, is recorded in
+  the checklist.
 - Operating parameters (ceilings, rate limits, thresholds, hosting) are intentionally left out.
 - The Tranche 2 backend was deployed to testnet on 2026-11-26, after that review. The state columns were updated because
   the deployed source tree is the one of the candidate; no new code review was made.

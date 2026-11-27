@@ -1,9 +1,8 @@
 # Modèle de menaces : rail Stellar de Tilt Pay
 
 Révision du 2026-11-26 (tranche 2). Elle remplace la version du 2026-11-23. Traduction de
-[`threat-model.md`](threat-model.md) ; en cas d'écart, la version anglaise prévaut. La checklist publiée dans ce dépôt,
-[`docs/security-checklist-tranche2.md`](../docs/security-checklist-tranche2.md), est la version du 2026-11-23 ; elle est
-antérieure à cette révision.
+[`threat-model.md`](threat-model.md) ; en cas d'écart, la version anglaise prévaut. La checklist associée, signée le 2026-11-27 avec réserves, est
+[`docs/security-checklist-tranche2.fr.md`](../docs/security-checklist-tranche2.fr.md).
 
 **Mise à jour du 2026-11-27.** Le backend tranche 2 a été déployé en production le 2026-11-27 (d'après les manifestes de
 déploiement), après cette relecture, et d'autres changements ont suivi, dont une recherche d'adresse chez un tiers pour
@@ -23,8 +22,8 @@ demande.
   Quand un vecteur ou un contrôle en a une, son état porte la mention **point ouvert**. L'absence de détail ne signifie
   pas que le risque est faible. Cette version publique ne liste donc pas tous les risques résiduels.
 - Les affirmations sur le code ont été vérifiées le 2026-11-26 par lecture du code aux commits ci-dessous et par
-  exécution de tests. Cette révision a été préparée avec un assistant de code par IA. L'équipe ne l'a pas encore signée ; la
-  checklist publiée ici lui est antérieure.
+  exécution de tests. Cette révision a été préparée avec un assistant de code par IA. La signature de l'équipe, avec ses
+  réserves, figure dans la checklist.
 - Les paramètres d'exploitation (plafonds, limites de débit, seuils, hébergement) sont volontairement absents.
 - Le backend tranche 2 a été déployé sur le testnet le 2026-11-26, après cette relecture. Les colonnes d'état ont été
   mises à jour parce que l'arbre source déployé est celui du candidat ; aucune nouvelle relecture du code n'a été faite.

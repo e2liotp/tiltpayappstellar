@@ -1,32 +1,25 @@
 # Checklist de sécurité, tranche 2
 
-Révision du 2026-11-26, relue contre [`security/threat-model.fr.md`](../security/threat-model.fr.md). Traduction de
-[`security-checklist-tranche2.md`](security-checklist-tranche2.md) ; en cas d'écart, la version anglaise prévaut.
+Révision du 2026-11-28, **signée le 2026-11-28 avec réserves**, relue contre [`security/threat-model.fr.md`](../security/threat-model.fr.md).
+Traduction de [`security-checklist-tranche2.md`](security-checklist-tranche2.md) ; en cas d'écart, la version anglaise
+prévaut.
 
-**Signée le 2026-11-27 par Florian Warther (COO), avec les réserves inscrites sous « Signature ».** La signature du
-2026-11-23 portait sur la version précédente, conservée dans l’historique de ce dépôt. Cette liste ne remplace pas un
-audit externe.
-
-**Mise à jour du 2026-11-27.** Le backend tranche 2 a été déployé en production le 2026-11-27, après cette relecture, et
-d’autres changements ont suivi. Les lignes et les affirmations sur la production décrivent le 2026-11-26 et n’ont pas été
-revérifiées. Les fichiers de preuves cités ici ne sont pas encore publiés dans ce dépôt ; ils sont disponibles sur
-demande.
+La signature du 2026-11-27 vaut pour une version antérieure, conservée dans l'historique du dépôt public. Cette liste ne
+remplace pas un audit externe. Les fichiers de preuves cités ici ne sont pas publiés dans ce dépôt ; ils sont disponibles
+sur demande.
 
 ## Comment la lire
 
-- `[x]` : vérifié le 2026-11-26 par la revue qui a préparé cette révision (un assistant de code par IA, pour le compte
-  de l'équipe), dans les états du code indiqués dans « Où », par lecture du code et, quand des tests ou des lectures
-  publiques sont cités, par leur exécution.
-- `[ ]` : pas fait, pas vérifié par cette revue, ou portant encore un point ouvert. **Point ouvert** désigne une
-  faiblesse suivie en privé jusqu'à sa correction (règle de publication, modèle de menaces § 0).
+- `[x]` : vérifié par une revue menée par un assistant de code par IA travaillant pour l'équipe, le 2026-11-26 ou le
+  2026-11-28, par lecture du code et, quand des tests ou des lectures publiques sont cités, par leur exécution. Les tests
+  backend cités ont été rejoués le 2026-11-28 sur le source de production. Les lignes prouvées par la seule lecture du code
+  ou d'un manifeste (V4.3, V4.4, V8.5, X2, X3, X5) ont été relues le 2026-11-28.
+- `[ ]` : pas fait, pas prouvé, ou portant encore un point ouvert. **Point ouvert** désigne une faiblesse suivie en privé
+  jusqu'à sa correction (règle de publication, modèle de menaces § 0).
 - Un `[x]` dit que le contrôle décrit existe et se comporte comme indiqué. Il ne dit pas que le vecteur entier est clos.
-- La relecture a eu lieu **avant** le déploiement testnet du 2026-11-26. La colonne « Où » a été mise à jour ensuite parce
-  que l'arbre source déployé est celui de C ; cela ne signifie pas que le contrôle a été exercé sur le serveur. **Aucune
-  case n'a été ajoutée.**
-- **Où** : **P** backend de production `eb22ba5` ; **T** backend testnet déployé le 2026-11-26, `20a588f` (même arbre
-  source que `8c08d40` ; l'ancien backend testnet était `35ccce7`) ; **C** candidat (backend `8c08d40`, sur le testnet
-  seulement ; app `83ae2a5`, build testnet produit, aucune diffusion revendiquée) ; **App** code de l'app `0cd5b57` ;
-  **Contrat** contrat testnet (wasm `acd620e5…7264`). Aucun contrat Tap-to-Pay n'est configuré en production.
+- **Où** : **P** backend de production `909f684` ; **T** backend testnet `dfac843` (même arbre source) ; **App** build 148
+  de l'application mobile, `5d39d27` ; **Contrat** contrat testnet (wasm `acd620e5…7264`). Aucun contrat Tap-to-Pay n'est
+  configuré en production.
 - Code, tests et noms de fichiers renvoient à des dépôts privés (accès sur demande). Les preuves publiques sont marquées
   **public**.
 
@@ -35,91 +28,91 @@ demande.
 | ID | Vecteur | Parade | Preuve | Où | Statut |
 | --- | --- | --- | --- | --- | --- |
 | V1.1 | Rejeu | Nonce par payeur strictement croissant dans le contrat | Tests du contrat 33/33 ; simulation **publique** : nonce consommé refusé (`Error(Contract, #5)`), nonce neuf accepté ; 19/19 contrôles en lecture seule | Contrat | [x] |
-| V1.2 | Rejeu | Clé d'idempotence et empreinte ; une intention active par source ; une intention active ou confirmée par demande (index uniques) | Code ; `stellar_service.spec.ts` dans les passes unitaires de P, T, C | P, T, C | [x] |
-| V1.3 | Rejeu | Paiements et activations : enveloppe et hashes enregistrés avant diffusion ; seule l'enveloppe enregistrée est renvoyée ; résultats inconnus réconciliés | Code ; `stellar_service.spec.ts` | P, T, C | [x] |
-| V1.4 | Rejeu, substitution | Seule une signature est acceptée, vérifiée contre la transaction stockée | `stellar_crypto.spec.ts` | P, T, C | [x] |
+| V1.2 | Rejeu | Clé d'idempotence et empreinte ; une intention active par source ; une seule intention signée (en cours d'envoi, inconnue ou confirmée) par demande (index uniques) | Code ; `stellar_service.spec.ts`, `stellar_request_squatting.spec.ts` ; passe du 2026-11-28 | P, T | [x] |
+| V1.3 | Rejeu | Paiements et activations : enveloppe et hashes enregistrés avant diffusion ; seule l'enveloppe enregistrée est renvoyée ; résultats inconnus réconciliés | Code ; `stellar_service.spec.ts` | P, T | [x] |
+| V1.4 | Rejeu, substitution | Seule une signature est acceptée, vérifiée contre la transaction stockée | `stellar_crypto.spec.ts` | P, T | [x] |
 | V1.5 | Rejeu | Tous les points liés au rejeu sont clos | Point ouvert | P | [ ] |
 | V2.1 | Réentrance | Règle de l'hôte ; nonce écrit avant les appels au jeton | `security.rs`, 5 tests de réentrance, témoin compris | Contrat | [x] |
 | V2.2 | Réentrance | Jeton fixé à l'initialisation ; l'instance testnet utilise le contrat d'actif intégré | Contrôle **public** en lecture seule | Contrat | [x] |
-| V2.3 | Réentrance | Jeton hostile essayé sur le réseau | Pas fait (hôte local seulement) | Contrat | [ ] |
+| V2.3 | Réentrance | Jeton hostile essayé sur le réseau | Jeton hostile et nouvelles instances du même bytecode sur le testnet, le 2026-11-28 : 53 contrôles sur 53, tout rappel vers l'instance en cours refusé. **Public** : [`923fc134…`](https://stellar.expert/explorer/testnet/tx/923fc1345f5bae5ba33f8536c67e15d82d168ec609c310ad83c6e5d6ccce0071), [`6fcbec27…`](https://stellar.expert/explorer/testnet/tx/6fcbec27abf0cf63e1ca8a81fcd1d19379215cbd364a1ec2bf8073d851476fe5) (note `v2-3-reentrancy-testnet.md`). Réseau public non utilisé | réseau testnet | [x] |
 | V3.1 | Débordement | Le contrôle de débordement arrête et annule ; montants `<= 0` refusés ; frais 75–100 pb | Tests du contrat ; simulations **publiques** ; wasm reconstruit au même hash | Contrat | [x] |
-| V3.2 | Débordement | Montants entiers bornés à 64 bits signés ; montants envoyés au fournisseur de rendement bornés à l'entier sûr | Code ; `stellar_service.spec.ts` | P, T, C | [x] |
-| V4.1 | Clé Privy | Jetons d'identité RS256 de courte durée, émetteur et audience fixés ; ensemble de clés publié sans matériel privé | `stellar_crypto.spec.ts` ; lecture **publique** de l'ensemble de clés sur les deux environnements | P, T, C | [x] |
-| V4.2 | Rattachement du wallet | Wallet vérifié à l'enregistrement (lié à l'identité Tilt Pay, contrôlé par la personne, sans signataire en plus) | `privy_identity.spec.ts` (4/4) | P, T, C | [x] |
-| V4.3 | Session volée | Le jeton d'identité exige une session valide ; réponse non mise en cache | Code | P | [x] |
-| V4.4 | Stockage de la clé | Clé de signature fournie par un gestionnaire de secrets (nom de variable trouvé dans le manifeste de production ; valeur jamais lue) | Manifeste de déploiement | P | [x] |
-| V4.5 | Rotation | Rotation exercée et prouvée | Pas fait | tous | [ ] |
-| V4.6 | Compromission | Procédure de réponse répétée | Écrite dans le modèle de menaces, jamais répétée | tous | [ ] |
-| V4.7 | Identifiants applicatifs Privy | Effet d'un vol analysé | Non vérifié | tous | [ ] |
+| V3.2 | Débordement | Montants entiers bornés à 64 bits signés ; montants envoyés au fournisseur de rendement bornés à l'entier sûr | Code ; `stellar_service.spec.ts` | P, T | [x] |
+| V4.1 | Clé Privy | Jetons d'identité RS256 de courte durée, émetteur et audience fixés ; ensemble de clés publié sans matériel privé | `stellar_crypto.spec.ts` ; lecture **publique** de l'ensemble de clés sur les deux environnements | P, T | [x] |
+| V4.2 | Rattachement du wallet | Wallet vérifié à l'enregistrement (lié à l'identité Tilt Pay, contrôlé par la personne, sans signataire en plus) | `privy_identity.spec.ts` (4/4) | P, T | [x] |
+| V4.3 | Session volée | Le jeton d'identité exige une session valide ; réponse non mise en cache | Code, relu le 2026-11-28 | P | [x] |
+| V4.4 | Stockage de la clé | Clé de signature fournie par un gestionnaire de secrets (nom de variable trouvé dans le manifeste de production ; valeur jamais lue) | Manifeste de déploiement, relu le 2026-11-28 | P | [x] |
+| V4.5 | Rotation | Rotation exercée et prouvée | Clé d'identité tournée puis restaurée sur le testnet déployé avec des clés jetables, le 2026-11-28 : ensemble publié et signature vérifiés. **Non montré : l'acceptation de la nouvelle clé par le fournisseur de wallets** (`testnet-drills-2026-11-28.md` § 2) | T | [ ] |
+| V4.6 | Compromission | Procédure de réponse répétée | Répétée en partie sur le testnet déployé, le 2026-11-28 : rail fermé, sessions révoquées, clé remplacée, clé volée refusée par l'ensemble publié. **Non fait :** cache du fournisseur, sessions du fournisseur, revue du registre, information des utilisateurs (`testnet-drills-2026-11-28.md` § 3) | T | [ ] |
+| V4.7 | Identifiants applicatifs Privy | Effet d'un vol analysé | Analyse d'après la documentation du fournisseur et le code, 2026-11-28 ; réglages du tableau de bord non lus, rien essayé ; point ouvert | tous | [ ] |
 | V4.8 | Récupération | Récupération d'un wallet sur un nouvel appareil testée | Pas fait | tous | [ ] |
-| V5.1 | Bridge : webhooks forgés, rejoués, anciens | Signature, dédoublonnage, horodatages anciens refusés | `bridge_webhook.spec.ts` | P, T, C | [x] |
-| V5.2 | Bridge : délai, conflit | Recherche par référence, même clé d'idempotence, pas de second transfert | `bridge_withdrawals.spec.ts` | P, T, C | [x] |
-| V5.3 | Bridge : événements perdus ou en échec | Réconciliation, attente croissante, signalement, rejeu par le personnel | `bridge_withdrawals.spec.ts`, `bridge_webhook_replay.spec.ts` | P, T, C | [x] |
-| V5.4 | Bridge : instructions ou paiement erronés | Instructions inutilisables refusées avant paiement ; paiement exact exigé ; filtre par propriétaire | `bridge_withdrawals.spec.ts` | P, T, C | [x] |
+| V5.1 | Bridge : webhooks forgés, rejoués, anciens | Signature, dédoublonnage, horodatages anciens refusés | `bridge_webhook.spec.ts` | P, T | [x] |
+| V5.2 | Bridge : délai, conflit | Recherche par référence, même clé d'idempotence, pas de second transfert | `bridge_withdrawals.spec.ts` | P, T | [x] |
+| V5.3 | Bridge : événements perdus ou en échec | Réconciliation, attente croissante, signalement, rejeu par le personnel | `bridge_withdrawals.spec.ts`, `bridge_webhook_replay.spec.ts` | P, T | [x] |
+| V5.4 | Bridge : instructions ou paiement erronés | Instructions inutilisables refusées avant paiement ; paiement exact exigé ; filtre par propriétaire | `bridge_withdrawals.spec.ts` | P, T | [x] |
 | V5.5 | Bridge : points restants | Tous les points suivis sur ce vecteur sont clos | Point ouvert | P | [ ] |
-| V5.6 | Panne Bridge | Exercice de panne sur un environnement déployé | Pas fait | | [ ] |
-| V6.1 | DeFindex : transaction hostile | Relecture avant restitution et à l'envoi : un appel au coffre configuré, fonction attendue, source et bénéficiaire | `stellar_xdr_guard.spec.ts`, `stellar_defindex_real_xdr.spec.ts` | P, T, C | [x] |
-| V6.2 | DeFindex : autorisations hostiles | Identifiants du wallet, même appel racine, seul sous-appel en liste blanche | `stellar_xdr_guard_minimums.spec.ts` | P, T, C | [x] |
-| V6.3 | DeFindex : erreurs | Délai ferme, erreur générique, clé jamais dans les erreurs, échec fermé sur réponse illisible | `stellar_defi.spec.ts` | P, T, C | [x] |
-| V6.4 | DeFindex : limite de débit | Nouveaux essais bornés sur les appels sans effet | `stellar_defindex_rate_limit.spec.ts` (11/11) | T, C | [x] |
-| V6.5 | DeFindex : points restants | Tous les points suivis sur ce vecteur sont clos | Points ouverts | P, App | [ ] |
-| V6.6 | Panne DeFindex | Indisponibilité démontrée sur un testnet déployé | Pas fait ; aucun secours par appel direct du contrat | | [ ] |
+| V5.6 | Panne Bridge | Exercice de panne sur un environnement déployé | Fournisseur rendu injoignable puis muet sur le testnet déployé, le 2026-11-28 : 503 et 504 avec messages génériques, données stockées toujours servies, reprise. Création de retrait non exercée là ; démonstration locale 154 sur 154 (`testnet-drills-2026-11-28.md` § 1) | T | [x] |
+| V6.1 | DeFindex : transaction hostile | Relecture avant restitution et à l'envoi : un appel au coffre configuré, fonction attendue, source et bénéficiaire | `stellar_xdr_guard.spec.ts`, `stellar_defindex_real_xdr.spec.ts` | P, T | [x] |
+| V6.2 | DeFindex : autorisations hostiles | Identifiants du wallet, même appel racine, seul sous-appel en liste blanche | `stellar_xdr_guard_minimums.spec.ts` | P, T | [x] |
+| V6.3 | DeFindex : erreurs | Délai ferme, erreur générique, clé jamais dans les erreurs, échec fermé sur réponse illisible | `stellar_defi.spec.ts` | P, T | [x] |
+| V6.4 | DeFindex : limite de débit | Nouveaux essais bornés sur les appels sans effet | `stellar_defindex_rate_limit.spec.ts` (11/11) | P, T | [x] |
+| V6.5 | DeFindex : points restants | Tous les points suivis sur ce vecteur sont clos | Points backend corrigés en production le 2026-11-28 (garde de retrait vérifiée avec le fournisseur testnet, et par un retrait depuis l'app sur le réseau principal). Des points ouverts restent | P, App | [ ] |
+| V6.6 | Panne DeFindex | Indisponibilité démontrée sur un testnet déployé | Fournisseur rendu injoignable puis muet sur le testnet déployé, le 2026-11-28 : le taux répond 502, le relevé garde le prix, alerte ouverte et notifiée, reprise. Préparations de position et de retrait non exercées là ; aucun secours par appel direct du contrat (`testnet-drills-2026-11-28.md` § 1) | T | [x] |
 | V7.1 | Front-running SDEX | Minimum reçu signé, appliqué par le réseau | Échec **public** sur testnet [`ca8e6d7a…`](https://stellar.expert/explorer/testnet/tx/ca8e6d7adc5b694c23cfdaf848c6f9bff01f8057214e3ac7cd076bb979c4a817), relu sur Horizon | réseau testnet | [x] |
-| V7.2 | Échange altéré ou périmé | Garde serveur à la préparation et à l'envoi, échéance courte, actifs autorisés, frais exacts | `stellar_swap_send_guard.spec.ts` (20/20) | P, T, C | [x] |
-| V7.3 | Échange altéré | L'app relit la transaction avant signature et applique un plancher de minimum | Tests d'échange de l'app | App, C | [x] |
-| V7.4 | Glissement dépassé | Réponse dédiée `SWAP_SLIPPAGE_EXCEEDED` | `stellar_swap_slippage.spec.ts` (5/5) | T, C | [x] |
-| V7.5 | SDEX : points restants | Tous les points suivis sur ce vecteur sont clos | Points ouverts | App | [ ] |
-| V7.6 | Routeur (Stellar Broker) | Exercé de bout en bout et prouvé | Pas fait ; réseau public seulement | | [ ] |
-| V8.1 | BLE / NFC : observation | La radio ne porte ni clé, ni jeton de session, ni transaction signée | Code ; tests du message radio | App, C | [x] |
-| V8.2 | BLE / NFC : montant altéré | Écart avec la demande du serveur refusé | Tests de l'app (`stellar/tap`) | App, C | [x] |
-| V8.3 | BLE / NFC : demande réutilisée | Expiration serveur ; un règlement par demande | Code ; `stellar_service.spec.ts` | P, T, C | [x] |
-| V8.4 | BLE / NFC : côté payeur | Tous les points suivis côté payeur fermés | Point ouvert | App, C | [ ] |
-| V8.5 | BLE / NFC : faux succès | Succès commerçant seulement sur un état rapporté par le serveur | Code (`ReceiveTapToPayScreen`) | App, C | [x] |
-| V8.6 | BLE / NFC : imitation, relais, appareil malveillant | Couche de proximité durcie et close | Point ouvert | App, C | [ ] |
+| V7.2 | Échange altéré ou périmé | Garde serveur à la préparation et à l'envoi, échéance courte, actifs autorisés, frais exacts | `stellar_swap_send_guard.spec.ts` (20/20) | P, T | [x] |
+| V7.3 | Échange altéré | L'app relit la transaction avant signature et applique un plancher de minimum | Tests d'échange de l'app | App | [x] |
+| V7.4 | Glissement dépassé | Réponse dédiée `SWAP_SLIPPAGE_EXCEEDED` | `stellar_swap_slippage.spec.ts` (5/5) | P, T | [x] |
+| V7.5 | SDEX : points restants | Tous les points suivis sur ce vecteur sont clos | Tests d’échange de l’application et `stellar_swap_slippage.spec.ts`, relancés le 2026-11-28 ; diffusion du build non affirmée ; les points propres à l’application restent sous X8 | P `909f684`, App `5d39d27` | [x] |
+| V7.6 | Routeur (Stellar Broker) | Exercé de bout en bout et prouvé | **Public** : trois échanges depuis l’application (build 148) sur le réseau public, le 2026-11-27, [`f5fcbc57…`](https://stellar.expert/explorer/public/tx/f5fcbc57597b6af08e8ccc8f8c33ad9f1c847cbb4f9f3e34bf6ea95b64bb97e7), [`5f339dcc…`](https://stellar.expert/explorer/public/tx/5f339dcc121115cc60e05aaa909aba68ec44a8ce9a2e709e751822bd13795df4), [`50911229…`](https://stellar.expert/explorer/public/tx/50911229e9f3a0ce7e2427b446b14811e70bcec53a110d2f63ff723e5dd7f43b), lus sur Horizon le 2026-11-28. Pas sur le testnet (moteur réservé au réseau public) | réseau public | [x] |
+| V8.1 | BLE / NFC : observation | La radio ne porte ni clé, ni jeton de session, ni transaction signée | Code ; tests du message radio | App | [x] |
+| V8.2 | BLE / NFC : montant altéré | Écart avec la demande du serveur refusé | Tests de l'app (`stellar/tap`) | App | [x] |
+| V8.3 | BLE / NFC : demande réutilisée | Expiration serveur ; un règlement par demande | Code ; `stellar_service.spec.ts` | P, T | [x] |
+| V8.4 | BLE / NFC : côté payeur | Tous les points suivis côté payeur fermés | Point ouvert. Une modification plus récente est fusionnée sur la branche de release de l'app ; aucun build ne la contient | App | [ ] |
+| V8.5 | BLE / NFC : faux succès | Succès commerçant seulement sur un état rapporté par le serveur | Code (`ReceiveTapToPayScreen`, source du build 148), relu le 2026-11-28 | App | [x] |
+| V8.6 | BLE / NFC : imitation, relais, appareil malveillant | Couche de proximité durcie et close | Point ouvert ; l'imitation ou le relais de l'échange radio ne sont pas exclus. Aucun build ne contient la modification plus récente | App | [ ] |
 | V8.7 | BLE / NFC : appareils | Essai à deux appareils de cette révision | Pas fait pour cette révision | | [ ] |
+| V8.8 | BLE / NFC : consentement du payeur | Le payeur voit le montant et le bénéficiaire lus au serveur, puis confirme par biométrie ou PIN avant tout débit | `SendTapToPayScreen.test.tsx` de l'app, exécuté le 2026-11-28 sur le source du build 148. Aucun essai à deux appareils (V8.7) | App `5d39d27`, P `909f684` | [x] |
 
 ## Contrôles transverses
 
 | ID | Contrôle | Preuve | Où | Statut |
 | --- | --- | --- | --- | --- |
 | X1 | Earn et échanges fermés sans drapeau ; routes fermées en 404 ; la clé du fournisseur de rendement n'est pas lue quand c'est fermé | Code ; `stellar_defi.spec.ts` | P | [x] |
-| X2 | Les routes Stellar exigent un compte authentifié du rail ; les routes qui préparent un montant sont limitées en débit | Code (routes et contrôleurs) | P | [x] |
-| X3 | Erreurs serveur génériques ; détail fournisseur dans les journaux et le suivi d'erreurs | Code (gestionnaire d'exceptions) ; tests | P | [x] |
-| X4 | Tolérance de glissement bornée par le serveur ; actifs en liste blanche seulement | Code ; tests d'échange | P, T, C | [x] |
-| X5 | Le plafond de paiement configuré s'applique aussi aux dépôts de rendement | Code (préparation et envoi) | P | [x] |
+| X2 | Les routes Stellar exigent un compte authentifié du rail ; les routes qui préparent un montant sont limitées en débit | Code (routes et contrôleurs), relu le 2026-11-28. Publics par conception : configuration et ensemble de clés publiques. Les routes de wallet et de migration servent aussi un compte de l'ancien rail pendant sa migration | P | [x] |
+| X3 | Erreurs serveur génériques ; détail fournisseur dans les journaux et le suivi d'erreurs | Code (gestionnaire d'exceptions) ; tests ; relu le 2026-11-28 | P | [x] |
+| X4 | Tolérance de glissement bornée par le serveur ; actifs en liste blanche seulement | Code ; tests d'échange | P, T | [x] |
+| X5 | Le plafond de paiement configuré s'applique aussi aux dépôts de rendement | Code (préparation, et garde de transaction à l'envoi), relu le 2026-11-28 | P | [x] |
 | X6 | Pilotes factices Stellar et Bridge refusés en production ; réseau Horizon vérifié avant préparation et envoi | Code | P | [x] |
-| X7 | Stockage et rotation prouvés pour **tous** les secrets | Pas fait | tous | [ ] |
-| X8 | Contrôle de présence sur toute action qui déplace des fonds | Non revendiqué ; point ouvert | App | [ ] |
+| X7 | Stockage et rotation prouvés pour **tous** les secrets | Pas fait ; une clé d'identité tournée sur testnet sans confirmation du fournisseur (V4.5) | tous | [ ] |
+| X8 | Contrôle de présence sur toute action qui déplace des fonds | Point ouvert : toutes les actions qui déplacent des fonds ne sont pas couvertes, et aucune couverture complète n'est revendiquée. Aucun build ne contient les modifications de l'app du 2026-11-28 | App | [ ] |
 
 ## Supervision et processus
 
 | ID | Point | Preuve | Où | Statut |
 | --- | --- | --- | --- | --- |
-| M1 | Contrôle de santé planifié avec règles d'alerte, couvert par des tests | Code (planificateur, règles) ; passes unitaires | P, T, C | [x] |
-| M2 | Chemins de supervision ajoutés en tranche 2, couverts par des tests unitaires | Passe unitaire de C | T, C | [x] |
-| M3 | Supervision ajoutée exercée contre le testnet public | Décrit dans `tranche2-observability.md` ; **non rejoué par cette revue** | C, instance locale | [ ] |
-| M4 | Supervision vérifiée sur un testnet déployé, réception des alertes comprise | Partiel seulement : observabilité § 10. Plusieurs règles non déclenchées là ; réception des alertes non vérifiée | T | [ ] |
+| M1 | Contrôle de santé planifié avec règles d'alerte, couvert par des tests | Code (planificateur, règles) ; passes unitaires | P, T | [x] |
+| M2 | Chemins de supervision ajoutés en tranche 2, couverts par des tests unitaires | Passe unitaire du 2026-11-28 sur le source de production | P, T | [x] |
+| M3 | Supervision ajoutée exercée contre le testnet public | Instance locale au source du testnet déployé, vraies transactions testnet, 2026-11-28 (`testnet-monitoring-2026-11-28.md` § 5.1) | instance locale | [x] |
+| M4 | Supervision vérifiée sur un testnet déployé, réception des alertes comprise | Partiel : de nombreuses règles déclenchées sur le testnet déployé le 2026-11-28 ; réception des e-mails confirmée par Florian Warther le 2026-11-28 (déclaration, sans capture jointe). Taux d'échec et événement du contrat rapproché d'un paiement non prouvés là (`testnet-monitoring-2026-11-28.md` §§ 2 à 6) | T | [ ] |
 | M5 | Chaque vecteur officiel du modèle de menaces a au moins une ligne ci-dessus | Ce document | | [x] |
-| M6 | Candidat déployé sur testnet et revérifié là-bas | Backend déployé le 2026-11-26 ; revérifié en partie seulement (routes publiques, partie de la supervision). App non testée | T | [ ] |
-| M7 | Échange et rendement testés depuis l'app avec le wallet intégré sur testnet | Non prouvé | | [ ] |
-| M8 | Modèle de menaces interne réaligné sur cette version dans le dépôt du code | Pas fait | | [ ] |
-| M9 | Publication de cette révision du modèle de menaces | À faire par le propriétaire | | [ ] |
+| M6 | Candidat déployé sur testnet et revérifié là-bas | Backend sur testnet au même arbre source que la production, revérifié en partie le 2026-11-28 (supervision). Les corrections de l'app n'ont pas de build | T | [ ] |
+| M7 | Échange et rendement testés depuis l'app avec le wallet intégré sur testnet | Partiel : un dépôt et un retrait de rendement depuis l'app sur testnet, 2026-11-27 (build de développement). Échanges depuis l'app sur testnet non prouvés | | [ ] |
+| M8 | Modèle de menaces interne réaligné sur cette version dans le dépôt du code | Réaligné le 2026-11-28 ; copie proposée au dépôt de code privé (pull request 272), pas encore fusionnée | | [ ] |
+| M9 | Publication de cette révision du modèle de menaces | Publié le 2026-11-28 ([commit `4ff123c`](https://github.com/e2liotp/tiltpayappstellar/commit/4ff123c)) | dépôt public | [x] |
 | M10 | Audit externe du contrat Soroban | Non achevé ([périmètre](audit-scope-tap-to-pay.md)) | Contrat | [ ] |
 
-## Exécutions à l'appui de cette révision (2026-11-26)
+## Exécutions à l'appui de cette révision
 
-| Exécution | Résultat |
-| --- | --- |
-| Tests du contrat, `7dfeef7` | 33 réussis |
-| Reconstruction du contrat | wasm de même SHA-256 que le bytecode déployé sur testnet |
-| Contrôles testnet en lecture seule | 19/19 (rapport **public**) |
-| Tests unitaires backend | P 2873 réussis, 4 ignorés ; ancien testnet `35ccce7` 2572 réussis, 4 ignorés ; C 2979 réussis, 10 ignorés |
-| CI du commit testnet déployé `20a588f` | Lint, types, tests, migrations et build réussis (CI privée) |
-| Testnet déployé, après cette relecture | Observabilité § 10 ; ne coche aucune case |
-| Tests de l'app (dossiers paiement, échange, Earn, radio) | `0cd5b57` 1167 réussis ; `83ae2a5` 1354 réussis |
-| Non exécutés par cette relecture | Tests d'intégration en base, essais sur appareil |
-
-Extraits : `tranche2-security-review-2026-11-26.txt`.
+| Exécution | Date | Résultat |
+| --- | --- | --- |
+| Tests unitaires et d'intégration backend, source de production | 28/11 | 3161 unitaires réussis, 10 ignorés ; 999 d'intégration réussis, 3 ignorés |
+| Tests de l'app, source du build 148 `5d39d27` | 28/11 | 3985 réussis |
+| Tests de l'app, révision de release `0b4e487` (sans build, ne coche rien) | 28/11 | 4166 réussis |
+| Jeton hostile sur le testnet | 28/11 | 53 sur 53 |
+| Supervision sur le testnet déployé et une instance locale | 28/11 | Partielle sur le déploiement (M4) |
+| Exercice de rotation et démonstration de panne, en local | 28/11 | 28 sur 28 ; 154 sur 154 |
+| Exercices de panne, de rotation et de compromission sur le testnet déployé | 28/11 | Pannes faites (V5.6, V6.6) ; rotation et compromission partielles (V4.5, V4.6) |
+| Tests du contrat `7dfeef7`, reconstruction, 19 contrôles testnet en lecture seule | 26/11 | 33 réussis ; même bytecode ; 19 sur 19 |
+| Non exécutés | | Essais à deux appareils, audit externe |
 
 ## Signature
 
@@ -129,7 +122,7 @@ Rempli par la personne qui a relu cette liste.
 | --- | --- |
 | Nom | Florian Warther |
 | Fonction | COO |
-| Date | 2026-11-27 |
-| États du code couverts (commits) | backend `20a588f`, application `83ae2a5`, contrat `3b8057c` |
-| Réserves | 24 lignes ouvertes. État du 2026-11-26, avant la mise en production du 2026-11-27. Aucun audit externe. |
-| Signature | Florian Warther, 2026-11-27 (exemplaire signé conservé par l’équipe) |
+| Date | 2026-11-28 |
+| États du code couverts (commits) | backend `909f684`, application `5d39d27`, contrat `3b8057c` |
+| Réserves | 17 lignes ouvertes. Aucun audit externe. |
+| Signature | Signature apposée sur la version PDF de cette liste (non publiée ici) |

@@ -2,8 +2,7 @@
 
 Révision du 2026-11-28 (tranche 2). Elle remplace la version du 2026-11-26. Traduction de
 [`threat-model.md`](threat-model.md) ; en cas d'écart, la version anglaise prévaut. La
-[checklist publiée dans ce dépôt](../docs/security-checklist-tranche2.fr.md) a été signée le 2026-11-27 pour la révision
-**précédente** ; celle qui correspond à ce document n'est ni signée ni publiée.
+[checklist](../docs/security-checklist-tranche2.fr.md) correspondant à cette révision a été signée le 2026-11-28 avec réserves.
 
 **Sur quoi repose cette révision.** Le backend en production depuis le 2026-11-28 (`92c6a75`, image exécutée relevée
 côté hébergement), le build 148 de l'application mobile (`5d39d27`), et des révisions plus récentes de l'application

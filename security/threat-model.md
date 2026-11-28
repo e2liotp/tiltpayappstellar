@@ -2,8 +2,7 @@
 
 Revision of 2026-11-28 (Tranche 2). It replaces the version of 2026-11-26. A French version with the same content is in
 [`threat-model.fr.md`](threat-model.fr.md); if the two differ, this one prevails. The
-[checklist published in this repository](../docs/security-checklist-tranche2.md) was signed on 2026-11-27 for the
-**previous** revision; the checklist matching this one is not signed and not published yet.
+[checklist](../docs/security-checklist-tranche2.md) matching this revision was signed on 2026-11-28 with reservations.
 
 **What this revision is based on.** The backend in production since 2026-11-28 (`92c6a75`, running image read on the
 hosting side), the mobile app build 148 (`5d39d27`), and later app revisions merged on the release branch (up to

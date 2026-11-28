@@ -5,7 +5,7 @@ Révision du 2026-11-28 (tranche 2). Elle remplace la version du 2026-11-26. Tra
 [checklist publiée dans ce dépôt](../docs/security-checklist-tranche2.fr.md) a été signée le 2026-11-27 pour la révision
 **précédente** ; celle qui correspond à ce document n'est ni signée ni publiée.
 
-**Sur quoi repose cette révision.** Le backend en production depuis le 2026-11-28 (`909f684`, image exécutée relevée
+**Sur quoi repose cette révision.** Le backend en production depuis le 2026-11-28 (`92c6a75`, image exécutée relevée
 côté hébergement), le build 148 de l'application mobile (`5d39d27`), et des révisions plus récentes de l'application
 fusionnées sur la branche de release (jusqu'à `bce2515`) qu'**aucun build ne contient** : rien de ces révisions n'est
 revendiqué ici. Les affirmations ajoutées ou modifiées le 2026-11-28 ont été vérifiées ce jour-là. Les autres sont reprises de la
@@ -20,9 +20,9 @@ publiés dans ce dépôt ; ils sont disponibles sur demande.
   Soroban n'est achevé.
 - **Le code source est privé.** Les noms de fichiers, de tests et les hashes de commits sont donnés à un relecteur qui y
   a accès (sur demande à l'équipe Tilt Pay). Ce qui est vérifiable de l'extérieur est marqué **public**.
-- **Règle de publication.** Une faiblesse encore ouverte en production n'est pas décrite dans cette version publique.
-  Quand un vecteur ou un contrôle en a une, son état porte la mention **point ouvert**. L'absence de détail ne signifie
-  pas que le risque est faible. Cette version publique ne liste donc pas tous les risques résiduels.
+- **Règle de publication.** Les faiblesses ouvertes sont listées au § 6 : menace, effet et état. **Le détail
+  d'exploitation est volontairement retiré** tant qu'elles sont ouvertes. Quand un vecteur ou un contrôle en a une, son
+  état porte la mention **point ouvert**.
 - Cette révision a été préparée avec un assistant de code par IA travaillant pour l'équipe.
 - Les paramètres d'exploitation (plafonds, limites de débit, seuils, hébergement) sont volontairement absents.
 
@@ -30,8 +30,8 @@ publiés dans ce dépôt ; ils sont disponibles sur demande.
 
 | Repère | État | Commit | Déployé |
 | --- | --- | --- | --- |
-| **P** | Backend de production (réseau public Stellar) | backend `909f684` | Oui depuis le 2026-11-28 ; image exécutée vérifiée, contrôles de santé publics répondus |
-| **T** | Backend testnet | backend `dfac843` (même arbre source que `909f684`) | Oui depuis le 2026-11-28 ; image exécutée vérifiée |
+| **P** | Backend de production (réseau public Stellar) | backend `92c6a75` | Oui depuis le 2026-11-28 ; image exécutée vérifiée sur les deux sites, contrôles de santé publics répondus |
+| **T** | Backend testnet | backend `4da30b6` (même arbre source que `92c6a75`) | Oui depuis le 2026-11-28 ; image exécutée vérifiée |
 | **App** | Application mobile, build 148 | application `5d39d27` | Soumis à TestFlight et utilisé sur un appareil le 2026-11-27. Le build utilisé par chaque personne n'a pas été vérifié |
 | **Contrat** | Contrat Soroban Tap-to-Pay, **testnet seulement** | source `3b8057c`, tests ajoutés `7dfeef7`, wasm `acd620e5…7264` | Sur testnet. **Aucun contrat n'est configuré en production** |
 
@@ -182,8 +182,8 @@ Risque résiduel :
 - **Structurel.** Avec l'authentification personnalisée de Privy, « non-custodial » vaut tant que cette clé et l'API qui
   la lit ne sont pas compromises.
 - Des jetons signés hors de l'API avec une clé volée n'apparaîtraient pas dans la supervision de l'API.
-- Aucune protection matérielle de la clé n'est revendiquée. La rotation n'a **pas** été exercée sur un
-  environnement déployé. Un exercice local avec des clés jetables (28 sur 28, le vérificateur n'était pas le fournisseur)
+- Aucune protection matérielle de la clé n'est revendiquée. La rotation n'a été exercée qu'en partie sur testnet
+  (2026-11-28) : l'acceptation d'une nouvelle clé par le fournisseur n'est pas montrée. Un exercice local avec des clés jetables (28 sur 28, le vérificateur n'était pas le fournisseur)
   a montré qu'une clé retirée reste acceptée tant qu'un vérificateur garde l'ancien ensemble en cache ; la durée de cache
   chez le fournisseur n'a pas été mesurée.
 - Le contrôle du wallet a lieu à son enregistrement.
@@ -213,7 +213,7 @@ affirmée.
 
 Risque résiduel : Bridge est cru pour l'adresse de financement et les statuts de dépôt ; les opérations en monnaie
 s'arrêtent pendant une panne ; une compromission de la base exposerait les champs bancaires et d'identité conservés ;
-aucun exercice de panne n'a été mené sur un environnement déployé. Une démonstration locale de panne avec les vrais
+un premier exercice de panne a été mené sur testnet le 2026-11-28 (appels refusés proprement, lectures servies) ; la création de retrait et les webhooks n'y ont pas été exercés. Une démonstration locale de panne avec les vrais
 adaptateurs a réussi (154 contrôles sur 154, sur l'ancien source de production `107a0a0`). **Point ouvert** (§ 6).
 
 ### 4.6 V6 : pannes de l'API DeFindex
@@ -315,6 +315,8 @@ S = usurpation, T = altération, R = répudiation, I = divulgation, D = déni de
 | E | Agir sur l'intention, la demande ou le wallet d'un autre | Lectures et écritures filtrées par utilisateur et réseau ; routes Stellar réservées à un compte authentifié du rail, derrière un drapeau (fonction fermée = route inconnue) | **Point ouvert** (§ 6) |
 | S | Paiement vers un compte technique ou vers soi-même | Refusé ; un compte technique ne peut pas être enregistré comme wallet | |
 | T | Horizon pointé sur un autre réseau ; pilotes factices en production | Passphrase comparée avant préparation et soumission ; pilotes factices Stellar et Bridge refusés en production | |
+| S | Pilote simulé de code à usage unique en production | Refusé au démarrage en production | |
+| I | Documentation interne de l’API exposée | Fermée en production (route inconnue ; vérifié le 2026-11-28) | |
 | T | Montant au-dessus du plafond permis | Plafond par paiement configurable ; une valeur illisible bloque tout | Sans plafond configuré, il n'y en a pas |
 | D | Abus d'appels coûteux | Limites par utilisateur et par adresse | Les limites par adresse dépendent de la configuration du proxy. **Point ouvert** (§ 6) |
 | I | Détail interne ou nom de fournisseur dans une erreur | Erreurs serveur génériques ; détail fournisseur seulement dans les journaux et le suivi d'erreurs | |
@@ -357,11 +359,8 @@ audit externe achevé** ([périmètre d'audit](../docs/audit-scope-tap-to-pay.md
 ## 6. Risques résiduels prioritaires et points ouverts
 
 1. **Confiance dans la clé d'identité détenue par l'API** (§ 4.4) : la vraie limite du modèle non-custodial.
-2. **Points ouverts.** La revue interne a identifié des faiblesses encore ouvertes en production. Elles sont suivies en
-   privé, seront corrigées avant d'être décrites, et toutes n'ont pas de correctif en production ou dans un
-   build. Certaines comptent
-   pour la sécurité des fonds des utilisateurs : ce document ne doit pas être lu comme disant qu'il ne reste que des
-   points mineurs.
+2. **Points ouverts** (tableau ci-dessous). Certains comptent pour la sécurité des fonds des utilisateurs : ce document
+   ne doit pas être lu comme disant qu'il ne reste que des points mineurs.
 3. **Écart de déploiement.** Les corrections backend du 2026-11-28 sont en production. Les modifications de
    l'application fusionnées après le build 148 ne sont dans aucun build et ne sont pas revendiquées. Sur testnet, la
    supervision a été vérifiée en partie (§ 7) ; les échanges depuis l'app sur testnet et un essai Tap-to-Pay à deux
@@ -373,11 +372,28 @@ audit externe achevé** ([périmètre d'audit](../docs/audit-scope-tap-to-pay.md
    rendement (2026-11-27, build de développement) ; ni les échanges, ni le Tap-to-Pay.
 8. **Garde de retrait Earn sur le réseau public** : observée sur un seul retrait.
 
+### 6.1 Faiblesses ouvertes
+
+Menace, effet et état au 2026-11-28. Le détail d'exploitation est retiré.
+
+| # | Faiblesse ouverte | Effet | État et parade prévue |
+| --- | --- | --- | --- |
+| O1 | La présence de la personne n'est pas exigée sur toute action qui déplace des fonds, et le serveur ne la vérifie pas | Une personne tenant un appareil déverrouillé peut pouvoir déplacer des fonds | Ouvert. La biométrie s'applique quand elle est activée ; le PIN de l'app est conservé sur Tap-to-Pay, remboursement et sortie de caisse dans la dernière révision de l'app (aucun build). Pas de contrôle renforcé côté serveur |
+| O2 | L'app s'en remet au backend pour certaines valeurs qu'elle signe, dont le destinataire | Un backend compromis pourrait détourner un paiement | Réduit : sponsor et collecteur de frais inscrits dans la dernière révision de l'app (aucun build). Le destinataire vient toujours du serveur |
+| O3 | L'échange radio local peut être imité ou relayé | Le payeur peut se voir présenter la demande d'un tiers | Réduit dans la dernière révision de l'app (aucun build) ; non exclu. Destinataire et montant sont affichés avant confirmation |
+| O4 | La liaison à l'appareil n'est pas imposée à toutes les sessions | Une session volée est plus facile à réutiliser | Ouvert. L'imposer demande une migration des clients |
+| O5 | Un tiers peut retarder temporairement une demande de paiement | Disponibilité d'un paiement, aucun mouvement de fonds | Réduit ; ouvert |
+| O6 | La minimisation des données est incomplète : conservation des événements fournisseurs et des traces de requêtes, masquage par champs, informations d'annuaire visibles entre comptes | Exposition plus large si un compte ou la base est compromis | Réduit en partie (limite de débit, masquage élargi, expurgation en mode constat). Conservation et minimisation à compléter |
+| O7 | Le durcissement de l'authentification entre services internes n'est pas terminé | Garantie d'intégrité plus faible entre services internes | Réduit (rejeux identiques refusés) ; l'étape restante dépend du service appelant |
+| O8 | Les règles de propriété du wallet ne sont pas toutes imposées (§ 4.4) | Un wallet pourrait être contrôlé d'une façon non détectée | Observation seule ; refus à décider après essais avec de vrais wallets |
+| O9 | La supervision n'a pas de sonde extérieure à l'hébergement, et les règles d'alerte n'ont pas été exercées en production | Une panne pourrait rester inaperçue plus longtemps | Sonde externe à mettre en place |
+| O10 | Les constats de la revue interne d'infrastructure n'ont pas tous été revérifiés | Risque résiduel inconnu sur l'hébergement | À revérifier |
+
 ## 7. Supervision liée à ces vecteurs
 
 | Où | Ce qui existe | Vérification |
 | --- | --- | --- |
-| P, T | Contrôle de santé planifié avec des règles d'alerte sur : échecs de soumission, intentions bloquées, latence de règlement, échecs de création de wallet et conflits d'activation, émission de jetons d'identité, sponsor, devis et routeur d'échange, fournisseur de rendement, taux et prix de part, flux et webhooks fiat, événements du contrat Tap, tâches planifiées et arrêt du planificateur, réseau discordant, erreurs serveur, anomalies de connexion sociale. Certaines règles demandent un seuil configuré. Les alertes qu'un tiers pourrait déclencher seul sont comptées par origine ou séparées, pour que le bruit ne masque pas une panne. Point de santé signé, page de santé autonome, historique des alertes | Code et tests unitaires. Sur le **testnet déployé** (2026-11-28), de nombreuses règles ont été déclenchées puis résolues, dont l'échec de création de wallet, la comparaison de rendement sur des relevés réels et les paiements au contrat faits hors plateforme (`testnet-monitoring-2026-11-28.md`). **Non prouvés là :** le taux d'échec des transactions et le rapprochement d'un événement du contrat avec un paiement du backend (montrés tous deux sur une instance locale). **La réception des e-mails d'alerte n'est pas confirmée.** Les règles n'ont pas été exercées en production |
+| P, T | Contrôle de santé planifié avec des règles d'alerte sur : échecs de soumission, intentions bloquées, latence de règlement, échecs de création de wallet et conflits d'activation, émission de jetons d'identité, sponsor, devis et routeur d'échange, fournisseur de rendement, taux et prix de part, flux et webhooks fiat, événements du contrat Tap, tâches planifiées et arrêt du planificateur, réseau discordant, erreurs serveur, anomalies de connexion sociale. Certaines règles demandent un seuil configuré. Les alertes qu'un tiers pourrait déclencher seul sont comptées par origine ou séparées, pour que le bruit ne masque pas une panne. Point de santé signé, page de santé autonome, historique des alertes | Code et tests unitaires. Sur le **testnet déployé** (2026-11-28), de nombreuses règles ont été déclenchées puis résolues, dont l'échec de création de wallet, la comparaison de rendement sur des relevés réels et les paiements au contrat faits hors plateforme (`testnet-monitoring-2026-11-28.md`). **Non prouvés là :** le taux d'échec des transactions et le rapprochement d'un événement du contrat avec un paiement du backend (montrés tous deux sur une instance locale). La réception des e-mails d'alerte a été confirmée par l'équipe le 2026-11-28 (déclaration, sans capture). Cinq paiements depuis l'app ont été confirmés sur testnet le même jour (`testnet-payments-2026-11-28.md`). Les règles n'ont pas été exercées en production |
 
 Il n'y a ni collecte centrale complète des journaux ni journal d'audit signé.
 
@@ -402,8 +418,10 @@ Il n'y a ni collecte centrale complète des journaux ni journal d'audit signé.
 | Jeton hostile sur le testnet | 28/11 | 53 sur 53 (transactions **publiques**) |
 | Supervision sur le testnet déployé | 28/11 | Partielle, voir § 7 |
 | Garde de retrait Earn, fournisseur testnet, backend local ; un retrait sur le réseau principal | 28/11 | 14 envois confirmés sur 14 ; 1 sur 1 |
-| Rotation de la clé d'identité, locale, clés jetables | 28/11 | 28 sur 28 ; **exercice testnet non exécuté** |
-| Panne de fournisseur, locale, source `107a0a0` | 28/11 | 154 sur 154 ; **exercice déployé non exécuté** |
+| Rotation de la clé d'identité, locale, clés jetables | 28/11 | 28 sur 28 ; exercice testnet partiel, voir plus bas |
+| Pannes de fournisseurs sur le testnet déployé (Bridge, DeFindex) | 28/11 | Erreurs génériques, lectures toujours servies, reprise ; chemins liés à un wallet non exercés |
+| Rotation et compromission de la clé d’identité sur le testnet déployé | 28/11 | **Partiel** : ensemble de clés changé puis restauré, clé volée refusée ; acceptation d’une nouvelle clé par le fournisseur non montrée |
+| Panne de fournisseur, locale, source `107a0a0` | 28/11 | 154 sur 154 ; exercice déployé : voir plus bas |
 | Non exécutés | | Essais à deux appareils, audit externe, exercice de supervision en production |
 
 ## 10. Corrections de la version du 2026-11-23 et de documents publics antérieurs
@@ -432,5 +450,4 @@ Quand un autre document public de ce dépôt diffère de celui-ci sur une affirm
 
 Le mettre à jour à chaque nouveau fournisseur, nouvelle route qui prépare ou soumet une transaction, nouveau secret,
 changement de valeur par défaut d'une fonction sensible, et à chaque déploiement ou build qui change où un
-contrôle est en service. Une faille de sécurité est corrigée avant d'être décrite ici ; elle y est ensuite ajoutée avec la référence de son
-correctif.
+contrôle est en service. Une faille ouverte est listée au § 6.1 sans détail d'exploitation ; une fois corrigée, elle passe dans la section concernée avec la référence de son correctif.

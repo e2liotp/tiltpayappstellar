@@ -5,7 +5,7 @@ Revision of 2026-11-28 (Tranche 2). It replaces the version of 2026-11-26. A Fre
 [checklist published in this repository](../docs/security-checklist-tranche2.md) was signed on 2026-11-27 for the
 **previous** revision; the checklist matching this one is not signed and not published yet.
 
-**What this revision is based on.** The backend in production since 2026-11-28 (`909f684`, running image read on the
+**What this revision is based on.** The backend in production since 2026-11-28 (`92c6a75`, running image read on the
 hosting side), the mobile app build 148 (`5d39d27`), and later app revisions merged on the release branch (up to
 `bce2515`) that **no build contains**: nothing in those later revisions is claimed here. Statements added or changed on 2026-11-28
 were checked on that day. Others are carried over from the review of 2026-11-26; the backend tests that support them
@@ -19,9 +19,8 @@ cited below are not published in this repository; they are available on request.
   contract has been completed.
 - **The source code is private.** File names, test names and commit hashes are given for a reviewer who has access
   (on request to the Tilt Pay team). What can be checked from outside is marked **public** in the evidence columns.
-- **Publication rule.** A weakness that is still open in production is not described in this public version. Where a
-  vector or a control has one, its status says **open item**. Missing detail does not mean the risk is low. This public
-  version therefore does not list every residual risk.
+- **Publication rule.** Open weaknesses are listed in § 6 as threat, effect and state. **Exploitation detail is
+  deliberately withheld** while they are open. Where a vector or a control has one, its status says **open item**.
 - This revision was prepared with an AI coding assistant working for the team.
 - Operating parameters (ceilings, rate limits, thresholds, hosting) are intentionally left out.
 
@@ -29,8 +28,8 @@ cited below are not published in this repository; they are available on request.
 
 | Tag | State | Commit | Deployed |
 | --- | --- | --- | --- |
-| **P** | Production backend (Stellar public network) | backend `909f684` | Yes, since 2026-11-28; running image checked, public health checks answered |
-| **T** | Testnet backend | backend `dfac843` (same source tree as `909f684`) | Yes, since 2026-11-28; running image checked |
+| **P** | Production backend (Stellar public network) | backend `92c6a75` | Yes, since 2026-11-28; running image checked on both sites, public health checks answered |
+| **T** | Testnet backend | backend `4da30b6` (same source tree as `92c6a75`) | Yes, since 2026-11-28; running image checked |
 | **App** | Mobile app, build 148 | mobile app `5d39d27` | Submitted to TestFlight and used on a device on 2026-11-27. Which build each user runs was not verified |
 | **Contract** | Soroban Tap-to-Pay contract, **testnet only** | source `3b8057c`, extra tests `7dfeef7`, wasm `acd620e5…7264` | On testnet. **No contract is configured in production** |
 
@@ -181,7 +180,7 @@ Residual risk:
 - **Structural.** With Privy custom authentication, "non-custodial" holds as long as this key and the API that reads it
   are not compromised.
 - Tokens signed outside the API with a stolen key would not appear in the API's own monitoring.
-- No hardware protection of the key is claimed. Key rotation has **not** been exercised on a deployed environment. A
+- No hardware protection of the key is claimed. Key rotation was exercised only in part on testnet (2026-11-28): acceptance of a new key by the provider was not shown. A
   local drill with throwaway keys (28 of 28, the verifier was not the provider) showed that a removed key stays accepted
   while a verifier still caches the old key set; the provider cache duration was not measured.
 - The wallet check runs when the wallet is registered.
@@ -209,7 +208,7 @@ P and T run the same Bridge code. Whether the feature is open in each environmen
 | Data at rest | The API stores provider references, **and also** the account holder name, bank name, last four characters, deposit instructions and the webhook events as received. A scheduled redaction of processed events is deployed in **report-only mode: nothing is erased yet** | code reading, `bridge_webhook_retention.spec.ts` |
 
 Residual risk: Bridge is trusted for the funding address and deposit statuses; fiat operations stop while Bridge is
-down; a database compromise would expose the stored banking and identity fields; no failure drill was run against a
+down; a database compromise would expose the stored banking and identity fields; a first failure drill ran on testnet on 2026-11-28 (provider calls refused cleanly, reads served); withdrawal creation and webhooks were not drilled against a
 deployed environment. A local failure demonstration with the real adapters passed (154 of 154 checks, on the previous
 production source `107a0a0`). **Open item** (§ 6).
 
@@ -309,6 +308,8 @@ privilege.
 | E | Acting on another user's intent, request or wallet | Reads and writes filtered by user and network; Stellar routes require an authenticated Stellar-rail account and a server flag (a closed feature answers as unknown) | **Open item** (§ 6) |
 | S | Payment to a technical account or to oneself | Refused; a technical account cannot be registered as a wallet | |
 | T | Horizon pointing at another network; fake drivers in production | Network passphrase compared before preparing and submitting; fake Stellar and Bridge drivers refused in production | |
+| S | A simulated one-time code driver in production | Refused at startup in production | |
+| I | Internal API documentation exposed | Closed in production (answers as unknown; checked 2026-11-28) | |
 | T | Amount above the allowed ceiling | Configurable per-payment ceiling; an unreadable value blocks everything | Without a configured ceiling there is none |
 | D | Expensive call abuse | Per-user and per-address rate limits | Address limits depend on the proxy configuration. **Open item** (§ 6) |
 | I | Internal detail or provider name in an error | Generic server errors; provider detail only in logs and error tracking | |
@@ -351,10 +352,8 @@ date: that bytecode is the testnet contract named above).
 ## 6. Priority residual risks and open items
 
 1. **Trust in the identity key held by the API** (§ 4.4): the real limit of the non-custodial model.
-2. **Open items.** Internal review has identified weaknesses that are still open in production. They are tracked
-   privately, are to be fixed before being described, and not all of them have a fix in production or in a
-   build. Some of them matter
-   for the safety of user funds: this document must not be read as saying that only minor points remain.
+2. **Open items** (table below). Some of them matter for the safety of user funds: this document must not be read as
+   saying that only minor points remain.
 3. **Deployment gap.** The backend corrections of 2026-11-28 are in production. App changes merged after build 148 are
    in no build and are not claimed. On testnet, the monitoring was verified in part (§ 7); app swaps on testnet and a
    two-device Tap-to-Pay test of this revision are not evidenced.
@@ -365,11 +364,28 @@ date: that bytecode is the testnet contract named above).
    (2026-11-27, development build); not swaps, not Tap-to-Pay.
 8. **Earn withdrawal guard on the public network**: observed on one withdrawal only.
 
+### 6.1 Open weaknesses
+
+Threat, effect and state on 2026-11-28. Exploitation detail is withheld.
+
+| # | Open weakness | Effect | State and planned mitigation |
+| --- | --- | --- | --- |
+| O1 | User presence is not enforced on every action that moves funds, and the server does not verify it | Someone holding an unlocked device may be able to move funds | Open. Biometrics apply where enabled; the app PIN is kept on Tap-to-Pay, refunds and terminal exit in the latest app revision (no build yet). Server-side step-up not built |
+| O2 | The app relies on the backend for some values it signs, including the payee | A compromised backend could redirect a payment | Reduced: sponsor and fee collector fixed in the latest app revision (no build yet). Payee still provided by the server |
+| O3 | Local radio exchange can be imitated or relayed | A payer may be shown another party's request | Reduced in the latest app revision (no build yet); not excluded. Payee and amount are shown before confirmation |
+| O4 | Device binding is not enforced for every session | A stolen session is easier to reuse | Open. Enforcement needs a client migration |
+| O5 | A third party may temporarily delay a payment request | Availability of one payment, no movement of funds | Reduced; open |
+| O6 | Data minimisation is incomplete: retention of provider events and request records, field-based masking, directory information visible between accounts | Wider exposure if an account or the database is compromised | Partly reduced (rate limit, wider masking, redaction in report-only mode). Retention and minimisation to be completed |
+| O7 | Hardening of internal service authentication is not complete | Weaker integrity guarantee between internal services | Reduced (identical replays refused); remaining step needs the calling service |
+| O8 | Wallet ownership rules are not all enforced (§ 4.4) | A wallet could be controlled in a way not detected | Observation only; refusal to be decided after tests with real wallets |
+| O9 | Monitoring has no probe outside the hosting, and alert rules were not exercised in production | An outage could go unnoticed for longer | External probe to be set up |
+| O10 | Not all findings of the internal infrastructure review were verified again | Unknown residual risk on hosting | To be re-verified |
+
 ## 7. Monitoring related to these vectors
 
 | Where | What exists | Verification |
 | --- | --- | --- |
-| P, T | Scheduled health check with alert rules for: failed submissions, stuck intents, settlement latency, wallet creation failures and activation conflicts, identity token issuance, sponsor, swap quotes and router, yield provider, rate and share price, fiat flows and webhooks, Tap contract events, scheduled tasks and scheduler stop, network mismatch, server errors, social sign-in anomalies. Some rules need a configured threshold. Alerts that outsiders could trigger by themselves are counted per origin or separated, so noise does not hide a failure. Signed health endpoint, standalone health page, alert history | Code and unit tests. On the **testnet deployment** (2026-11-28) many rules were triggered and resolved, among them wallet creation failure, yield comparison on real samples and external contract payments (`testnet-monitoring-2026-11-28.md`). **Not proven there:** the transaction failure rate and the matching of a contract event with a backend payment (both shown on a local instance). **Reception of alert e-mails is not confirmed.** Rules were not exercised in production |
+| P, T | Scheduled health check with alert rules for: failed submissions, stuck intents, settlement latency, wallet creation failures and activation conflicts, identity token issuance, sponsor, swap quotes and router, yield provider, rate and share price, fiat flows and webhooks, Tap contract events, scheduled tasks and scheduler stop, network mismatch, server errors, social sign-in anomalies. Some rules need a configured threshold. Alerts that outsiders could trigger by themselves are counted per origin or separated, so noise does not hide a failure. Signed health endpoint, standalone health page, alert history | Code and unit tests. On the **testnet deployment** (2026-11-28) many rules were triggered and resolved, among them wallet creation failure, yield comparison on real samples and external contract payments (`testnet-monitoring-2026-11-28.md`). **Not proven there:** the transaction failure rate and the matching of a contract event with a backend payment (both shown on a local instance). Reception of alert e-mails was confirmed by the team on 2026-11-28 (statement, no capture). Five payments from the app were confirmed on testnet the same day (`testnet-payments-2026-11-28.md`). Rules were not exercised in production |
 
 There is no complete central log collection and no signed audit log.
 
@@ -394,8 +410,10 @@ There is no complete central log collection and no signed audit log.
 | Hostile token on the live testnet | 11-28 | 53 of 53 (transactions **public**) |
 | Monitoring on the testnet deployment | 11-28 | Partial, see § 7 |
 | Yield withdrawal guard, testnet provider, local backend; one public network withdrawal | 11-28 | 14 of 14 sends confirmed; 1 of 1 |
-| Identity key rotation, local, throwaway keys | 11-28 | 28 of 28; **testnet exercise not executed** |
-| Provider outage, local, source `107a0a0` | 11-28 | 154 of 154; **deployed exercise not executed** |
+| Identity key rotation, local, throwaway keys | 11-28 | 28 of 28; testnet exercise in part, see next rows |
+| Provider outages on the deployed testnet (Bridge, DeFindex) | 11-28 | Generic errors, reads still served, recovery; wallet-dependent paths not exercised |
+| Identity key rotation and compromise on the deployed testnet | 11-28 | **Partial**: key set switched and restored, stolen key refused; acceptance of a new key by the provider not shown |
+| Provider outage, local, source `107a0a0` | 11-28 | 154 of 154; deployed exercise: see next rows |
 | Not run | | Two-device tests, external audit, production monitoring exercise |
 
 ## 10. Corrections to the version of 2026-11-23 and to earlier public documents
@@ -423,5 +441,5 @@ Where another public document of this repository differs from this one on a secu
 ## 11. Keeping this document up to date
 
 Update it for every new provider, every route that prepares or submits a transaction, every new secret, every change of
-the default of a sensitive feature, and every deployment or app build that changes where a control is in service. A security flaw is fixed
-before being described here; it is then added with the reference of its fix.
+the default of a sensitive feature, and every deployment or app build that changes where a control is in service. An open flaw is listed in § 6.1
+without exploitation detail; once fixed, it moves to the relevant section with the reference of its fix.

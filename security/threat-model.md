@@ -1,15 +1,17 @@
 # Threat model: Tilt Pay Stellar rail
 
-Revision of 2026-11-26 (Tranche 2). It replaces the version of 2026-11-23. A French version with the same content is in
-[`threat-model.fr.md`](threat-model.fr.md); if the two differ, this one prevails. The matching checklist, signed on 2026-11-27 with reservations, is
-[`docs/security-checklist-tranche2.md`](../docs/security-checklist-tranche2.md).
+Revision of 2026-11-28 (Tranche 2). It replaces the version of 2026-11-26. A French version with the same content is in
+[`threat-model.fr.md`](threat-model.fr.md); if the two differ, this one prevails. The
+[checklist published in this repository](../docs/security-checklist-tranche2.md) was signed on 2026-11-27 for the
+**previous** revision; the checklist matching this one is not signed and not published yet.
 
-**Update of 2026-11-27.** The Tranche 2 backend was deployed to production on 2026-11-27 (according to the deployment
-manifests), after this review, and later changes followed, among them an address lookup by a third party for the bank
-account form and a change in which alerts are sent by e-mail. Those later changes are not covered here. No new review
-was made after these deployments: the state table, the "Where" columns and the statements about production describe
-2026-11-26 unless they give another date, and have not been re-verified in production. The evidence files cited below
-are not published in this repository yet; they are available on request.
+**What this revision is based on.** The backend in production since 2026-11-28 (`909f684`, running image read on the
+hosting side), the mobile app build 148 (`5d39d27`), and later app revisions merged on the release branch (up to
+`bce2515`) that **no build contains**: nothing in those later revisions is claimed here. Statements added or changed on 2026-11-28
+were checked on that day. Others are carried over from the review of 2026-11-26; the backend tests that support them
+ran again on 2026-11-28 on the production source tree, but their code was not all read again. A third party was added
+after the first review for the address lookup of the bank account form; it is not covered here. The evidence files
+cited below are not published in this repository; they are available on request.
 
 ## 0. How to read this document
 
@@ -20,27 +22,19 @@ are not published in this repository yet; they are available on request.
 - **Publication rule.** A weakness that is still open in production is not described in this public version. Where a
   vector or a control has one, its status says **open item**. Missing detail does not mean the risk is low. This public
   version therefore does not list every residual risk.
-- Statements about the code were checked on 2026-11-26 by reading the code at the commits below and by running tests.
-  This revision was prepared with an AI coding assistant. The team's sign-off, with its reservations, is recorded in
-  the checklist.
+- This revision was prepared with an AI coding assistant working for the team.
 - Operating parameters (ceilings, rate limits, thresholds, hosting) are intentionally left out.
-- The Tranche 2 backend was deployed to testnet on 2026-11-26, after that review. The state columns were updated because
-  the deployed source tree is the one of the candidate; no new code review was made.
 
 ### Code states
 
 | Tag | State | Commit | Deployed |
 | --- | --- | --- | --- |
-| **P** | Production backend (Stellar public network) | backend `eb22ba5` | Yes on 2026-11-26, according to the deployment manifests; replaced on 2026-11-27 |
-| **T** | Testnet backend deployed on 2026-11-26: the Tranche 2 backend | backend `20a588f` (same source tree as `8c08d40`) | Yes on 2026-11-26, on testnet only at that date, according to the deployment manifests and new public behaviour. The running image was not inspected |
-| **C** | Tranche 2 candidate | backend `8c08d40`, mobile app `83ae2a5` | Backend: on testnet (as T) since 2026-11-26, in production since 2026-11-27 (running commit not verified). App: a testnet build was produced; no distribution or device test is claimed |
-| **App** | Mobile app code before the candidate (last commit setting a build number) | mobile app `0cd5b57` | Which build users run was not verified. Later app builds exist; they are not covered by this review |
+| **P** | Production backend (Stellar public network) | backend `909f684` | Yes, since 2026-11-28; running image checked, public health checks answered |
+| **T** | Testnet backend | backend `dfac843` (same source tree as `909f684`) | Yes, since 2026-11-28; running image checked |
+| **App** | Mobile app, build 148 | mobile app `5d39d27` | Submitted to TestFlight and used on a device on 2026-11-27. Which build each user runs was not verified |
 | **Contract** | Soroban Tap-to-Pay contract, **testnet only** | source `3b8057c`, extra tests `7dfeef7`, wasm `acd620e5…7264` | On testnet. **No contract is configured in production** |
-| Previous testnet | Testnet backend before 2026-11-26, older than production | backend `35ccce7` | No longer deployed; cited where a run or a behaviour dates from it |
 
-"Where" columns below use P, T, C and App. A control marked **T, C** and not P is in the source deployed on testnet,
-**not in production** on 2026-11-26; it was not necessarily exercised on the server (what was observed there: § 7 and § 9). A control
-that exists only in the candidate app is not claimed as being in service.
+"Where" columns below use P, T, App and Contract. A control of the app is claimed for build 148 only.
 
 ## 1. Official attack vectors: summary
 
@@ -106,23 +100,23 @@ and the internal security of Privy, Bridge, DeFindex, Stellar Broker and the Ste
 | 9 | Phone to phone | The local radio link is **not** an authentication channel |
 
 The app calls only the API, except for signing in the Privy SDK and Apple / Google sign-in. The API calls Stellar,
-Privy, DeFindex, the swap router and Bridge (see the update note for a third party added later). Tilt Pay does not hold the users' wallet keys; § 4.4 states the limit of that
+Privy, DeFindex, the swap router and Bridge (see the note at the top for a third party added later). Tilt Pay does not hold the users' wallet keys; § 4.4 states the limit of that
 sentence.
 
 ## 4. Official attack vectors
 
 ### 4.1 V1: replay attacks and nonce validation
 
-Production has **no Tap-to-Pay contract configured** (public configuration, checked on 2026-11-26): a production Tap
+Production has **no Tap-to-Pay contract configured** (public configuration, read again on 2026-11-28): a production Tap
 payment settles as two classic payments (merchant, fee) in one atomic transaction. The contract nonce applies to the
 testnet contract only.
 
 | Scenario | Mitigation | Where | Evidence |
 | --- | --- | --- | --- |
 | A settled contract payment is submitted again | Per-payer nonce, strictly increasing, in persistent storage, bounded to ledger time plus 24 h; payer authorization bound to the call arguments; a failed payment does not consume the nonce | Contract | 33 of 33 contract tests. **Public, live testnet:** the nonce of settled payment [`58889f7a…`](https://stellar.expert/explorer/testnet/tx/58889f7a5b2fbdda5a1bbe65ed43ce5226d7d972cefda24aa48a53a627630550) is refused with `Error(Contract, #5)` while a fresh nonce is accepted (simulation) |
-| The same payment is requested twice (double tap, retry) | Mandatory idempotency key with a fingerprint of the request (conflict if reused with other parameters); one active intent per source account; one active **or confirmed** intent per payment request, enforced by unique database indexes | P, T, C | `stellar_service.spec.ts` ("replays the same instruction without preparing another transaction", "rejects changed amounts under the same key", "reserves a source sequence across concurrent requests") |
-| A signed payment or activation envelope is sent to the network again | Stellar account sequence numbers and time bounds; the exact envelope and hashes are stored **before** broadcasting; only that envelope is resubmitted; an unknown outcome stays unknown until reconciled | P, T, C | `stellar_service.spec.ts` ("persists the exact signed envelope and hashes before broadcasting", "only one concurrent submit broadcasts and confirmed retries are idempotent", "timeouts remain unknown and block another payment until reconciliation") |
-| The client substitutes another transaction at submission | The client sends only a signature; the API checks that it signs the hash of the **stored** transaction | P, T, C | `stellar_crypto.spec.ts` ("rejects another signer, a wrong network and a modified persisted hash") |
+| The same payment is requested twice (double tap, retry) | Mandatory idempotency key with a fingerprint of the request (conflict if reused with other parameters); one active intent per source account; for a payment request, **one signed intent** at a time (being submitted, unknown or confirmed), enforced by unique database indexes. Preparing a payment does not by itself reserve a request | P, T | `stellar_service.spec.ts` ("replays the same instruction without preparing another transaction", "rejects changed amounts under the same key", "reserves a source sequence across concurrent requests"), `stellar_request_squatting.spec.ts` |
+| A signed payment or activation envelope is sent to the network again | Stellar account sequence numbers and time bounds; the exact envelope and hashes are stored **before** broadcasting; only that envelope is resubmitted; an unknown outcome stays unknown until reconciled | P, T | `stellar_service.spec.ts` ("persists the exact signed envelope and hashes before broadcasting", "only one concurrent submit broadcasts and confirmed retries are idempotent", "timeouts remain unknown and block another payment until reconciliation") |
+| The client substitutes another transaction at submission | The client sends only a signature; the API checks that it signs the hash of the **stored** transaction | P, T | `stellar_crypto.spec.ts` ("rejects another signer, a wrong network and a modified persisted hash") |
 | A webhook or a social sign-in token is replayed | See § 4.5 and § 5.4 | P | See those sections |
 
 Residual risk:
@@ -143,9 +137,12 @@ Details of the contract tests: `security-evidence-tranche2.md`, § 5.
 | A payer account contract calls `pay` again from its authorization check | Same platform rule | Contract | `payer_account_contract_cannot_reenter_during_check_auth` |
 | The token is swapped for a hostile one | Token address set once at initialization; no function changes it or upgrades the code | Contract | **Public, read only:** the testnet instance points to the built-in Stellar Asset Contract of testnet USDC |
 
-Residual risk: the contract has no guard of its own, so protection rests on the platform rule. That rule was exercised
-on a local host (protocol 28) while testnet reported protocol 30; no hostile token was deployed on the live network.
-Third-party contracts (yield vaults, router) are not covered by these tests.
+On 2026-11-28 the same attack was tried **on the live testnet** (protocol 30) with a hostile token and new instances of
+the same bytecode: 53 of 53 checks passed, every callback into the running instance was refused. **Public**, two of the
+36 transactions (a swallowed refusal, then a payment that fails): [`923fc134…`](https://stellar.expert/explorer/testnet/tx/923fc1345f5bae5ba33f8536c67e15d82d168ec609c310ad83c6e5d6ccce0071), [`6fcbec27…`](https://stellar.expert/explorer/testnet/tx/6fcbec27abf0cf63e1ca8a81fcd1d19379215cbd364a1ec2bf8073d851476fe5).
+
+Residual risk: the contract has no guard of its own, so protection rests on the platform rule. Third-party contracts
+(yield vaults, router) are not covered by these tests.
 
 ### 4.3 V3: integer overflow
 
@@ -153,20 +150,20 @@ Third-party contracts (yield vaults, router) are not covered by these tests.
 | --- | --- | --- | --- |
 | A huge amount wraps the fee computation | Release build with overflow checks: the product traps and the whole transaction is reverted, nonce included | Contract | Tests at `i128::MAX` and at both sides of the exact boundary. **Public, live simulation:** overflowing amounts trap in the deployed wasm |
 | Zero or negative amount, excessive fee | Amounts `<= 0` rejected; fee bounded to 75–100 basis points at initialization and at each change | Contract | Contract tests |
-| Amount overflow or rounding error in the backend | Amounts are decimal strings with at most 7 decimals, computed as integers (`BigInt`) and bounded to Stellar's signed 64-bit range; amounts passed to the yield provider are refused beyond the safe integer range | P, T, C | `stellar_service.spec.ts` ("preserves one stroop, int64 maximum, and exact Tap fees", "rejects float syntax, excess precision, zero payments, negatives and int64 overflow") |
+| Amount overflow or rounding error in the backend | Amounts are decimal strings with at most 7 decimals, computed as integers (`BigInt`) and bounded to Stellar's signed 64-bit range; amounts passed to the yield provider are refused beyond the safe integer range | P, T | `stellar_service.spec.ts` ("preserves one stroop, int64 maximum, and exact Tap fees", "rejects float syntax, excess precision, zero payments, negatives and int64 overflow") |
 
 Residual risk: the contract reports a generic VM trap rather than a typed error, and its safety depends on the build
 setting (no explicit checked multiplication). Very small amounts round the fee down to zero. Some values read from
-third-party APIs arrive as JSON numbers; the previous testnet backend (`35ccce7`) read the vault share count that way.
+third-party APIs arrive as JSON numbers.
 
 ### 4.4 V4: Privy key compromise scenarios
 
 | Scenario | Mitigation | Where | Evidence |
 | --- | --- | --- | --- |
-| **4a.** Theft of the key that signs the identity tokens Privy trusts. Its holder could open signing sessions for any user | Key outside the code, read from a secrets manager; short-lived RS256 tokens with fixed issuer and audience; rotation by key identifier, previous keys kept as public keys only; the published key set holds no private material; the API alerts when it issues an unusual number of tokens to one user | P, T, C | `stellar_crypto.spec.ts` ("issues a five-minute RS256 JWT and publishes only public keys…", "rejects private material in previous JWKS"). **Public, live:** `/.well-known/privy-jwks.json` of the testnet API returns only public RSA fields (checked on both environments on 2026-11-26, and again on testnet after the deployment, reading) |
-| **4b.** Theft of the application credentials the API uses to call Privy | Kept server side; the app receives public identifiers only | P, T, C | Public configuration endpoint. **The effect of such a theft depends on Privy's authorization model and was not verified** |
-| **4c.** A stolen Tilt Pay session is used to obtain an identity token | A valid session is required; the answer is not cached | P, T, C | Code reading |
-| **4d.** A user binds someone else's wallet, or a wallet another party can sign | The API looks the Privy user up by a Tilt Pay identifier and requires a Privy Stellar wallet linked to it, not delegated, not imported, signable by the user, without additional signer, not archived, with a matching address. No address declared by the app is trusted | P, T, C | `privy_identity.spec.ts` (4 tests) |
+| **4a.** Theft of the key that signs the identity tokens Privy trusts. Its holder could open signing sessions for any user | Key outside the code, read from a secrets manager; short-lived RS256 tokens with fixed issuer and audience; rotation by key identifier, previous keys kept as public keys only; the published key set holds no private material; the API alerts when it issues an unusual number of tokens to one user | P, T | `stellar_crypto.spec.ts` ("issues a five-minute RS256 JWT and publishes only public keys…", "rejects private material in previous JWKS"). **Public, live:** `/.well-known/privy-jwks.json` of the testnet API returns only public RSA fields (checked on both environments on 2026-11-26, and again on testnet after the deployment, reading) |
+| **4b.** Theft of the application credentials the API uses to call Privy | Kept server side; the app receives public identifiers only. According to the provider documentation (read on 2026-11-28, nothing tried), the credentials alone cannot sign with, export or change the owner of a wallet owned by the user alone | P, T | Public configuration endpoint; analysis `v4-7-privy-app-credentials.md`. It does **not** conclude that such a theft is harmless: **open item** (§ 6) |
+| **4c.** A stolen Tilt Pay session is used to obtain an identity token | A valid session is required; the answer is not cached | P, T | Code reading |
+| **4d.** A user binds someone else's wallet | The API looks the Privy user up by a Tilt Pay identifier and requires a Privy Stellar wallet linked to it, not delegated, not imported, signable by the user, without additional signer, not archived, with a matching address. No address declared by the app is trusted. These checks are not claimed to cover every way another party could control a wallet: **open item** (§ 6) | P, T | `privy_identity.spec.ts` (4 tests) |
 | **4e.** The user's device is compromised | See § 5.1 | App | |
 | **4f.** Privy is unavailable | No signature is possible. No fallback (expected with a non-custodial wallet) | all | |
 | **4g.** Lost device, wallet recovery | Relies on the wallet provider. **Not described or tested here** | | |
@@ -184,13 +181,15 @@ Residual risk:
 - **Structural.** With Privy custom authentication, "non-custodial" holds as long as this key and the API that reads it
   are not compromised.
 - Tokens signed outside the API with a stolen key would not appear in the API's own monitoring.
-- No hardware protection of the key is claimed. Key rotation has not been proven by an exercise.
+- No hardware protection of the key is claimed. Key rotation has **not** been exercised on a deployed environment. A
+  local drill with throwaway keys (28 of 28, the verifier was not the provider) showed that a removed key stays accepted
+  while a verifier still caches the old key set; the provider cache duration was not measured.
 - The wallet check runs when the wallet is registered.
 - **Open item** (§ 6).
 
 ### 4.5 V5: Bridge API failure modes
 
-The Bridge domain code is identical in P, T and C. Whether the feature is open in each environment is not asserted.
+P and T run the same Bridge code. Whether the feature is open in each environment is not asserted.
 
 | Failure mode | Behaviour | Evidence |
 | --- | --- | --- |
@@ -201,17 +200,18 @@ The Bridge domain code is identical in P, T and C. Whether the feature is open i
 | Out-of-order delivery, concurrent workers | Applied in sequence order; events are leased with row locks; a withdrawal state only moves forward | `bridge_webhook.spec.ts`, `bridge_withdrawals.spec.ts` |
 | An event that keeps failing | Backoff, reported as stuck, manual replay by authorized staff | `bridge_webhook_replay.spec.ts` |
 | Event content | Transfer and customer events only trigger a new read at the provider. Deposit activity is applied from the signed event, and a deposit is marked as received on-chain only once the matching payment is seen on Stellar | code reading, `bridge_webhook.spec.ts` |
-| Timeout or conflict on a creation (effect unknown) | Hard timeout; the transfer is searched by reference; the same idempotency key is reused, so no second transfer is created | `bridge_withdrawals.spec.ts` ("a timeout after the provider acted finds the transfer instead of creating another") |
+| Timeout or conflict on a creation (effect unknown) | Hard timeout covering the whole answer; a cut or unreadable body stays an unknown outcome; the transfer is searched by reference; the same idempotency key is reused, so no second transfer is created | `bridge_withdrawals.spec.ts` ("a timeout after the provider acted finds the transfer instead of creating another"), `bridge_adapter_deadline.spec.ts` |
 | Rate limit, server error, outage, rejected credentials | Typed errors; clients receive a generic message for server-side failures; no redirect is followed, so the API key does not travel to another host. No alternative provider | `bridge_adapter.spec.ts` |
 | Unknown transfer state | Raised as an error; the withdrawal is left untouched | `bridge_withdrawals.spec.ts` |
 | Unusable funding instructions (other network or currency, memo that cannot be sent, other amount, other source) | The withdrawal fails **before** the user pays. A text memo asked by the provider is **accepted** and must be on the payment | same |
 | Payment that does not match the withdrawal | Only an exact payment (address, amount, asset, memo), from the user's wallet, before expiry, once, can fund it | same |
 | Withdrawal to another user's bank account | Bank account and withdrawal filtered by owner; idempotency key required | same |
-| Data at rest | The API stores provider references, **and also** the account holder name, bank name, last four characters, deposit instructions and the webhook events as received | code reading |
+| Data at rest | The API stores provider references, **and also** the account holder name, bank name, last four characters, deposit instructions and the webhook events as received. A scheduled redaction of processed events is deployed in **report-only mode: nothing is erased yet** | code reading, `bridge_webhook_retention.spec.ts` |
 
 Residual risk: Bridge is trusted for the funding address and deposit statuses; fiat operations stop while Bridge is
 down; a database compromise would expose the stored banking and identity fields; no failure drill was run against a
-deployed environment for this revision. **Open item** (§ 6).
+deployed environment. A local failure demonstration with the real adapters passed (154 of 154 checks, on the previous
+production source `107a0a0`). **Open item** (§ 6).
 
 ### 4.6 V6: DeFindex API failure modes
 
@@ -220,15 +220,18 @@ inside a fee-bump envelope paid by the sponsor. The feature is closed unless a s
 
 | Failure mode | Behaviour | Where | Evidence |
 | --- | --- | --- | --- |
-| Compromised or faulty provider returns another contract, function, beneficiary, amount or extra operation | The server re-reads the transaction before returning it **and** at submission: classic envelope, source = wallet, exactly one contract call to the configured vault, `deposit` or `withdraw`, expected arguments, requested amount or shares when preparing, beneficiary = wallet. Anything unknown is refused. The app re-reads it again before signing (single call, vault, function, amount or shares, beneficiary) | P, T, C, App | `stellar_xdr_guard.spec.ts`, `stellar_xdr_guard_minimums.spec.ts`, `stellar_defindex_real_xdr.spec.ts` (real provider transactions) |
-| Hostile Soroban authorizations | Each entry: credentials of the wallet, root call identical to the vault call, sub-calls restricted to one transfer of the vault asset from the wallet to the vault, not above the deposit; none on withdrawal | P, T, C | `stellar_xdr_guard_minimums.spec.ts` |
-| Timeout, HTTP error, network cut, unexpected response shape | Hard timeout; generic error without provider name; detail kept in server logs; API key never in the error; unreadable response fails closed | P, T, C | `stellar_defi.spec.ts` |
-| Rate limiting (HTTP 429, observed on testnet) | The yield rate is cached briefly. **T and C only:** bounded retries on calls without side effects, never on submission | cache: P, T, C; retries: **T, C** | `stellar_defindex_rate_limit.spec.ts` (C) |
-| Unknown result of a submission (timeout, server error) | Not treated as a refusal; the deposit stays counted until reconciled | P, T, C | `stellar_earn_net_position.spec.ts` |
-| Provider state lags after an operation | Reconciliation of recorded principal against the vault position, with a grace delay | P, T, C | same |
-| Provider unavailable when the user wants to withdraw | The app cannot build a withdrawal. **There is no fallback that calls the vault contract directly.** Funds remain in the vault under the user's wallet. Exposure limits never block a withdrawal | P, T, C | code reading |
-| Deposits beyond the intended exposure | Per-user and global limits, required when Earn is open, counted under a database lock, including a deposit sent straight to the submission route. **P, T and C** count net deposited principal (the previous testnet backend counted deposits over a rolling window). These are backend bookkeeping safeguards, not on-chain limits. **Open item** (§ 6) | P, T, C | `stellar_earn_net_position.spec.ts` |
-| Provider API key leak | Secrets manager; never returned; read only when Earn is open | P, T, C | `stellar_defi.spec.ts` |
+| Compromised or faulty provider returns another contract, function, beneficiary, amount or extra operation | The server re-reads the transaction before returning it **and** at submission: classic envelope, source = wallet, exactly one contract call to the configured vault, `deposit` or `withdraw`, expected arguments, requested amount or shares when preparing, beneficiary = wallet. Anything unknown is refused. The app re-reads it again before signing (single call, vault, function, amount or shares, beneficiary) | P, T, App | `stellar_xdr_guard.spec.ts`, `stellar_xdr_guard_minimums.spec.ts`, `stellar_defindex_real_xdr.spec.ts` (real provider transactions) |
+| Hostile Soroban authorizations | Each entry: credentials of the wallet, root call identical to the vault call, sub-calls restricted to one transfer of the vault asset from the wallet to the vault, not above the deposit; none on withdrawal | P, T | `stellar_xdr_guard_minimums.spec.ts` |
+| Timeout, HTTP error, network cut, unexpected response shape | Hard timeout; generic error without provider name; detail kept in server logs; API key never in the error; unreadable response fails closed | P, T | `stellar_defi.spec.ts` |
+| Rate limiting (HTTP 429, observed on testnet) | The yield rate is cached briefly. Bounded retries on calls without side effects, never on submission | P, T | `stellar_defindex_rate_limit.spec.ts` |
+| Unknown result of a submission (timeout, server error) | Not treated as a refusal; the deposit stays counted until reconciled | P, T | `stellar_earn_net_position.spec.ts` |
+| Provider state lags after an operation | Reconciliation of recorded principal against the vault position, with a grace delay | P, T | same |
+| Provider unavailable when the user wants to withdraw | The app cannot build a withdrawal. **There is no fallback that calls the vault contract directly.** Funds remain in the vault under the user's wallet. Exposure limits never block a withdrawal | P, T | code reading |
+| Deposits beyond the intended exposure | Per-user and global limits, required when Earn is open, counted under a database lock, including a deposit sent straight to the submission route. The limits apply to net deposited principal, and the exposure alert is computed on it too. These are backend bookkeeping safeguards, not on-chain limits | P, T | `stellar_earn_net_position.spec.ts` |
+| A signed Earn envelope is sent again | The inner transaction hash is kept: a deposit or withdrawal is counted once. This applies to records created since the rule | P, T | `stellar_earn_replay.spec.ts` |
+| A withdrawal or deposit built with a minimum that is too low | When preparing and when sending, a withdrawal minimum must be at least the value of the shares sold at the share price just read, minus the requested tolerance, minus a small drift margin; an unreadable price closes the operation (the funds stay in the vault). A deposit is checked against the same tolerance. Verified with transactions built by the testnet provider (14 of 14 sends, local backend) and by one withdrawal from the app on the public network (2026-11-28, development build); the price comes from the same provider | P, T | `stellar_earn_withdraw.spec.ts`, `stellar_xdr_guard.spec.ts`, `testnet-monitoring-2026-11-28.md` § 5.2 |
+| Repeated position reads exhausting the provider quota, or a misleading gain | Short cache never served right after an operation, own rate limit; the accrued gain is shown as unknown when it cannot be computed reliably | P, T | `stellar_earn_position_cache.spec.ts` |
+| Provider API key leak | Secrets manager; never returned; read only when Earn is open | P, T | `stellar_defi.spec.ts` |
 
 Residual risk: the vault, its strategy and whoever can manage it are trusted, and their market and contract risk is
 carried by the user. On the testnet vault used for the deliverable, investing idle deposits is a manager action. No
@@ -247,12 +250,12 @@ This reduces predictability; it is **not** a protection we rely on.
 
 | Scenario | Mitigation | Where | Evidence |
 | --- | --- | --- | --- |
-| The price moves against the user before execution, whether by chance or by a trade placed ahead | The signed transaction carries a minimum amount received (`destMin`), computed from a slippage tolerance bounded by the server. Below it the network fails the whole transaction, fee payment included | P, T, C | **Public, testnet:** [`ca8e6d7a…`](https://stellar.expert/explorer/testnet/tx/ca8e6d7adc5b694c23cfdaf848c6f9bff01f8057214e3ac7cd076bb979c4a817) failed (`op_under_dest_min`) after a second account moved the price; [`6875656e…`](https://stellar.expert/explorer/testnet/tx/6875656e348ea37f446b49fa5493bf5c958bfbaf545f31f3bfe515d6d28e208b) succeeded with a new quote. `tranche2-swaps.md`, § 3 |
-| A signed transaction is held and executed much later | Short expiry; a transaction without expiry or valid too long is refused by the server and by the app | P, T, C, App | `stellar_swap_send_guard.spec.ts`, app swap tests |
-| Server-side or router tampering: other destination, asset, amount, extra operation, contract route | Re-read when preparing and when submitting: one strict-send from the wallet to itself (preceded by the exact fee payment to the configured collector when a fee is due), allowed assets only, positive minimum, expiry. The app re-reads it before signing and refuses a minimum under a floor derived from the displayed estimate | P, T, C, App | `stellar_swap_send_guard.spec.ts` (20 tests), app swap tests |
-| Misleading quote | The amounts that execute are those of the re-read, signed transaction; the network enforces its minimum | P, T, C | same |
-| Transaction built by Stellar Broker (source = a provider channel account) | Separate guard; the user signs it. The sponsor does not add a signature to the inner transaction: it signs the **fee-bump envelope** that pays its fee, after the guard. Fees travel in a second, verified transaction. In automatic mode, a refusal before any signature falls back to the DEX | P, T, C | `stellar_swap_send_guard.spec.ts`. **Not exercised on testnet:** this engine runs on the public network only |
-| The user is not told why a swap failed | A dedicated `SWAP_SLIPPAGE_EXCEEDED` answer; adjustable tolerance in the candidate app | answer: **T, C**; tolerance: candidate app | `stellar_swap_slippage.spec.ts` (C) |
+| The price moves against the user before execution, whether by chance or by a trade placed ahead | The signed transaction carries a minimum amount received (`destMin`), computed from a slippage tolerance bounded by the server. Below it the network fails the whole transaction, fee payment included | P, T | **Public, testnet:** [`ca8e6d7a…`](https://stellar.expert/explorer/testnet/tx/ca8e6d7adc5b694c23cfdaf848c6f9bff01f8057214e3ac7cd076bb979c4a817) failed (`op_under_dest_min`) after a second account moved the price; [`6875656e…`](https://stellar.expert/explorer/testnet/tx/6875656e348ea37f446b49fa5493bf5c958bfbaf545f31f3bfe515d6d28e208b) succeeded with a new quote. `tranche2-swaps.md`, § 3 |
+| A signed transaction is held and executed much later | Short expiry; a transaction without expiry or valid too long is refused by the server and by the app | P, T, App | `stellar_swap_send_guard.spec.ts`, app swap tests |
+| Server-side or router tampering: other destination, asset, amount, extra operation, contract route | Re-read when preparing and when submitting: one strict-send from the wallet to itself (preceded by the exact fee payment to the configured collector when a fee is due), allowed assets only, positive minimum, expiry. The app re-reads it before signing and refuses a minimum under a floor derived from the displayed estimate | P, T, App | `stellar_swap_send_guard.spec.ts` (20 tests), app swap tests |
+| Misleading quote | The amounts that execute are those of the re-read, signed transaction; the network enforces its minimum | P, T | same |
+| Transaction built by Stellar Broker (source = a provider channel account) | Separate guard; the user signs it. The sponsor does not add a signature to the inner transaction: it signs the **fee-bump envelope** that pays its fee, after the guard. Fees travel in a second, verified transaction. In automatic mode, a refusal before any signature falls back to the DEX | P, T | `stellar_swap_send_guard.spec.ts`. **Not exercised on testnet:** this engine runs on the public network only |
+| The user is not told why a swap failed | A dedicated `SWAP_SLIPPAGE_EXCEEDED` answer; adjustable tolerance in the app | answer: P, T; tolerance: App | `stellar_swap_slippage.spec.ts` |
 
 Residual risk:
 
@@ -267,13 +270,15 @@ Residual risk:
 The two phones exchange, by BLE advertisement or NFC, a short **payment request reference**, an amount, a currency and
 role flags. No key, session token or signed transaction crosses the radio. The payer's app then fetches the request from
 the API and signs a payment with the payer's wallet. Settlement: **P**, two classic payments in one atomic transaction;
-**T**, one contract call (§ 4.1 to 4.3). Radio code is unchanged between App and C.
+**T**, one contract call (§ 4.1 to 4.3). The app described here is build 148; a later change merged on the release
+branch is in no build and is not described.
 
 | Scenario | Mitigation | Where | Evidence |
 | --- | --- | --- | --- |
-| The radio exchange is observed | The reference is not a credential: it holds no key or session token and signs nothing. With it, an authenticated user can read the amount and state of the request and, while it is pending, the payee's public tag (added after this review; in production since 2026-11-26 according to the deployment manifests). **Open item** (§ 6) | App, P | `tapToPayPayload` tests; `stellar_service.spec.ts` ("request status by reference is readable by anyone, exposes no merchant detail, and follows expiry"; dates from before the payee tag was added) |
+| The radio exchange is observed | The reference is not a credential: it holds no key or session token and signs nothing. With it, an authenticated user can read the amount and state of the request and, while it is pending, the payee's public tag. Reading it, or preparing a payment on it, does not reserve the request. **Open item** (§ 6) | App, P | `tapToPayPayload` tests; `stellar_service.spec.ts`, `stellar_request_squatting.spec.ts` |
+| The payer is debited without seeing what is paid | The app reads the amount and the payee from the server, displays them, and asks for biometrics or the PIN before any debit | App, P | app `SendTapToPayScreen.test.tsx` (run on 2026-11-28); no two-device test of this revision |
 | The amount is altered on the radio | The app compares it with the server's request and refuses a mismatch, then checks that the prepared transaction carries that amount | App | app `stellar` tests |
-| A request is replayed or reused | Server-side expiry; one settlement per request (unique index); contract nonce on testnet | P, T, C | § 4.1 |
+| A request is replayed or reused | Server-side expiry; one settlement per request (unique index); contract nonce on testnet | P, T | § 4.1 |
 | A debit without the payer's wallet | No payment exists without a wallet signature made in the payer's app. Local checks on the payer's side are not claimed as complete: **open item** (§ 6) | App | code reading |
 | The merchant is shown a false success | The merchant screen shows success only on a status reported by the server | App | code reading (`ReceiveTapToPayScreen`) |
 | Imitation or relay of the radio exchange; a nearby device presenting its own request | NFC range, a signal-strength proximity check on the BLE path, and the controls above | App | **Partially mitigated. Open item** (§ 6) |
@@ -308,10 +313,11 @@ privilege.
 | D | Expensive call abuse | Per-user and per-address rate limits | Address limits depend on the proxy configuration. **Open item** (§ 6) |
 | I | Internal detail or provider name in an error | Generic server errors; provider detail only in logs and error tracking | |
 | R | Disputed payment | Inner and envelope hashes kept; history built from the ledger | No signed server audit log |
+| I | Personal data kept in the request journal | Masking of secrets, identity and banking fields, sensitive routes excluded, error codes kept for alerting (`redact_payload.spec.ts`) | Masking works on a list of fields. **Open item** (§ 6) |
 
 ### 5.3 Sponsor and fee-bump envelopes
 
-The sponsor pays reserves and network fees. The current code (P, T, C) can also send a **configurable starting
+The sponsor pays reserves and network fees. The current code (P, T) can also send a **configurable starting
 XLM balance** at wallet activation; the server re-reads that transaction before co-signing and the app bounds the
 amount. The sponsor is never added as a signer of a user account.
 
@@ -331,7 +337,7 @@ Closed by server flags unless opened (not asserted here).
 | S | Stolen or replayed identity token | Signature, issuer, audience verified; nonce required; each accepted token used once |
 | S | Account reached through a recycled or relay e-mail | Identity = provider and stable provider identifier, never the e-mail; no account merging |
 | E | Social account without a verified phone getting a wallet | Verified phone and PIN required, also enforced by a database constraint |
-| S | Guessing the PIN behind a challenge | Single-use challenge, consumed even on a wrong PIN, bound to the device; attempt limits (**open item**, § 6) |
+| S | Guessing the PIN behind a challenge | Single-use challenge, consumed even on a wrong PIN, bound to the device; attempts are reserved atomically in the database, so parallel requests do not add tries, including on PIN change (`pin_cooldown.spec.ts`); **open item**, § 6 |
 | S | PIN-less sign-in from an unauthorized device | Separate flag; requires an already trusted, non-revoked device and its secret. Part of the user-presence proof can only be checked in the app |
 
 ### 5.5 Soroban contract, other points
@@ -346,23 +352,24 @@ date: that bytecode is the testnet contract named above).
 
 1. **Trust in the identity key held by the API** (§ 4.4): the real limit of the non-custodial model.
 2. **Open items.** Internal review has identified weaknesses that are still open in production. They are tracked
-   privately, are to be fixed before being described, and some are not addressed by the candidate. Some of them matter
+   privately, are to be fixed before being described, and not all of them have a fix in production or in a
+   build. Some of them matter
    for the safety of user funds: this document must not be read as saying that only minor points remain.
-3. **Deployment gap.** The Tranche 2 backend runs on testnet since 2026-11-26 and in production since 2026-11-27.
-   Controls marked T, C without P were not in service in production when reviewed and have not been re-verified there. On
-   the testnet deployment only public routes and part of the monitoring were observed. Controls of the candidate app are
-   not claimed as being in service.
+3. **Deployment gap.** The backend corrections of 2026-11-28 are in production. App changes merged after build 148 are
+   in no build and are not claimed. On testnet, the monitoring was verified in part (§ 7); app swaps on testnet and a
+   two-device Tap-to-Pay test of this revision are not evidenced.
 4. **Sponsor as a single resource** (§ 5.3).
 5. **Contract without external audit** (§ 5.5).
 6. **Trust in third parties** that build transactions or report statuses (§ 4.5 to 4.7).
-7. **End-to-end tests from the app with the embedded wallet** on testnet are not part of the evidence of this revision.
+7. **End-to-end tests from the app with the embedded wallet** on testnet cover one yield deposit and withdrawal
+   (2026-11-27, development build); not swaps, not Tap-to-Pay.
+8. **Earn withdrawal guard on the public network**: observed on one withdrawal only.
 
 ## 7. Monitoring related to these vectors
 
 | Where | What exists | Verification |
 | --- | --- | --- |
-| P | Scheduled health check with alert rules, among them: failed payment and activation submissions, stuck intents, wallets not ready, activation conflicts, identity token issuance, rejected Bridge webhooks, Tap contract unavailable, network mismatch, server error rate, social token anomalies, sponsor rules (some need a configured threshold) | Code and unit tests. Alert delivery not verified |
-| T, C | Adds sponsored-send failures, settlement latency, wallet creation failures, yield share price and published rate sampling, Tap contract event journal, alert history | Exercised against the public testnet from a **local** instance, partly with injected data, then **partly** observed on the testnet deployment (scheduled checks, contract journal, yield sampling): `tranche2-observability.md`, § 10. Other rules not triggered there; alert delivery not verified. Not verified in production |
+| P, T | Scheduled health check with alert rules for: failed submissions, stuck intents, settlement latency, wallet creation failures and activation conflicts, identity token issuance, sponsor, swap quotes and router, yield provider, rate and share price, fiat flows and webhooks, Tap contract events, scheduled tasks and scheduler stop, network mismatch, server errors, social sign-in anomalies. Some rules need a configured threshold. Alerts that outsiders could trigger by themselves are counted per origin or separated, so noise does not hide a failure. Signed health endpoint, standalone health page, alert history | Code and unit tests. On the **testnet deployment** (2026-11-28) many rules were triggered and resolved, among them wallet creation failure, yield comparison on real samples and external contract payments (`testnet-monitoring-2026-11-28.md`). **Not proven there:** the transaction failure rate and the matching of a contract event with a backend payment (both shown on a local instance). **Reception of alert e-mails is not confirmed.** Rules were not exercised in production |
 
 There is no complete central log collection and no signed audit log.
 
@@ -375,20 +382,21 @@ There is no complete central log collection and no signed audit log.
 - The contract administrator key is kept outside the API.
 - Sensitive features stay closed until reviewed and explicitly opened.
 
-## 9. Evidence index (runs of 2026-11-26)
+## 9. Evidence index
 
-| Check | Result |
-| --- | --- |
-| Contract tests, commit `7dfeef7` | 33 passed, 0 failed |
-| Contract rebuild, same source | wasm SHA-256 `acd620e5…7264`, equal to the deployed testnet bytecode (one machine) |
-| Read-only checks on the live testnet contract | 19 of 19 (report, **public**) |
-| Backend unit tests | P `eb22ba5`: 2873 passed, 4 skipped. Previous testnet `35ccce7`: 2572 passed, 4 skipped. C `8c08d40` (source tree of T): 2979 passed, 10 skipped |
-| Mobile app tests, payment, swap, Earn and radio folders | `0cd5b57`: 1167 passed. `83ae2a5`: 1354 passed |
-| CI of the deployed testnet commit `20a588f` | Lint, types, tests, migrations and build succeeded (private CI) |
-| Testnet deployment, after this review | Public routes, signed health, 3 contract payments: observability § 10 |
-| Not run by this review | Database integration tests (outside the CI above), device tests, any authenticated payment, swap or yield call on a deployed environment |
-
-Raw excerpts: `tranche2-security-review-2026-11-26.txt`.
+| Check | Date | Result |
+| --- | --- | --- |
+| Backend unit and integration tests, production source tree | 11-28 | 3161 unit passed, 10 skipped; 999 integration passed, 3 skipped |
+| Mobile app tests, build 148 source `5d39d27` | 11-28 | 3985 passed |
+| Mobile app tests, later release revision (merged as `bce2515`, no build) | 11-28 | 4180 passed |
+| Contract tests, commit `7dfeef7`; rebuild equal to the deployed testnet bytecode | 11-26 | 33 passed |
+| Read-only checks on the live testnet contract | 11-26 | 19 of 19 (report, **public**) |
+| Hostile token on the live testnet | 11-28 | 53 of 53 (transactions **public**) |
+| Monitoring on the testnet deployment | 11-28 | Partial, see § 7 |
+| Yield withdrawal guard, testnet provider, local backend; one public network withdrawal | 11-28 | 14 of 14 sends confirmed; 1 of 1 |
+| Identity key rotation, local, throwaway keys | 11-28 | 28 of 28; **testnet exercise not executed** |
+| Provider outage, local, source `107a0a0` | 11-28 | 154 of 154; **deployed exercise not executed** |
+| Not run | | Two-device tests, external audit, production monitoring exercise |
 
 ## 10. Corrections to the version of 2026-11-23 and to earlier public documents
 
@@ -399,7 +407,7 @@ Raw excerpts: `tranche2-security-review-2026-11-26.txt`.
 | App checks protect against a compromised server | Second line of defence only (§ 5.1) |
 | A withdrawal is refused if a memo is required | A text memo is accepted and must be on the payment (§ 4.5) |
 | The API keeps only references to identity and banking data | It also stores some banking and identity fields and the events as received (§ 4.5) |
-| Earn limits use a rolling window | Net principal in P, T and C; rolling window only in the previous testnet backend `35ccce7` (§ 4.6) |
+| Earn limits use a rolling window | Net principal (§ 4.6) |
 | Description of the checks on Earn transactions | Replaced by the list in § 4.6 |
 | Values read from the yield provider are cached | Only the yield rate is cached (§ 4.6) |
 | The sponsor only pays reserves and fees | It can also send a starting XLM balance (§ 5.3) |
@@ -415,5 +423,5 @@ Where another public document of this repository differs from this one on a secu
 ## 11. Keeping this document up to date
 
 Update it for every new provider, every route that prepares or submits a transaction, every new secret, every change of
-the default of a sensitive feature, and every deployment that moves a control from C to P or T. A security flaw is fixed
+the default of a sensitive feature, and every deployment or app build that changes where a control is in service. A security flaw is fixed
 before being described here; it is then added with the reference of its fix.

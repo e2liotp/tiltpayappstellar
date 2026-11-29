@@ -2,12 +2,10 @@
 
 Révision du 2026-11-28 (tranche 2). Elle remplace la version du 2026-11-26. Traduction de
 [`threat-model.md`](threat-model.md) ; en cas d'écart, la version anglaise prévaut. La
-[checklist](../docs/security-checklist-tranche2.fr.md) correspondant à cette révision a été signée le 2026-11-28 avec réserves.
+[checklist](../docs/security-checklist-tranche2.fr.md) publiée dans ce dépôt a été signée le 2026-11-28 pour un état antérieur de cette révision.
 
 **Sur quoi repose cette révision.** Le backend en production depuis le 2026-11-28 (`92c6a75`, image exécutée relevée
-côté hébergement), le build 148 de l'application mobile (`5d39d27`), et des révisions plus récentes de l'application
-fusionnées sur la branche de release (jusqu'à `bce2515`) qu'**aucun build ne contient** : rien de ces révisions n'est
-revendiqué ici. Les affirmations ajoutées ou modifiées le 2026-11-28 ont été vérifiées ce jour-là. Les autres sont reprises de la
+côté hébergement), le build 148 de l'application mobile (`5d39d27`), et des révisions plus récentes de l'application (`d33a535`), livrées dans les builds 149 (testnet) et 150, envoyés à TestFlight le 2026-11-28. Sur le build 149, le Tap-to-Pay a été essayé le jour même sur deux téléphones sur testnet ; **les autres modifications de l'app ne sont pas revendiquées comme vérifiées ici**. Les affirmations ajoutées ou modifiées le 2026-11-28 ont été vérifiées ce jour-là. Les autres sont reprises de la
 relecture du 2026-11-26 ; les tests backend qui les appuient ont été rejoués le 2026-11-28 sur le source de production,
 mais leur code n'a pas été entièrement relu. Un tiers a été ajouté après la première relecture pour la recherche
 d'adresse du formulaire de compte bancaire ; il n'est pas couvert ici. Les fichiers de preuves cités plus bas ne sont pas
@@ -43,7 +41,7 @@ La colonne « Où » utilise P, T, App et Contrat. Un contrôle de l'application
 | V1 | Rejeu, validation du nonce | § 4.1 | Traité pour le mouvement des fonds ; point ouvert |
 | V2 | Réentrance | § 4.2 | Traité sur le contrat testnet (règle de la plateforme, testée) |
 | V3 | Débordement d'entier | § 4.3 | Traité ; risque résiduel indiqué |
-| V4 | Compromission de clé Privy | § 4.4 | Partiel : confiance structurelle ; rotation et réponse non exercées ; point ouvert |
+| V4 | Compromission de clé Privy | § 4.4 | Partiel : confiance structurelle ; rotation exercée sur testnet, réponse à une compromission en partie seulement ; point ouvert |
 | V5 | Pannes de l'API Bridge | § 4.5 | Traité pour l'intégrité des mouvements d'argent ; risques de disponibilité et de données ; point ouvert |
 | V6 | Pannes de l'API DeFindex | § 4.6 | Partiel ; aucun secours si le fournisseur est en panne ; points ouverts |
 | V7 | Front-running sur les échanges SDEX | § 4.7 | Perte bornée par le minimum reçu signé ; exposition jusqu'à la tolérance ; points ouverts |
@@ -181,8 +179,8 @@ Risque résiduel :
 - **Structurel.** Avec l'authentification personnalisée de Privy, « non-custodial » vaut tant que cette clé et l'API qui
   la lit ne sont pas compromises.
 - Des jetons signés hors de l'API avec une clé volée n'apparaîtraient pas dans la supervision de l'API.
-- Aucune protection matérielle de la clé n'est revendiquée. La rotation n'a été exercée qu'en partie sur testnet
-  (2026-11-28) : l'acceptation d'une nouvelle clé par le fournisseur n'est pas montrée. Un exercice local avec des clés jetables (28 sur 28, le vérificateur n'était pas le fournisseur)
+- Aucune protection matérielle de la clé n'est revendiquée. La rotation a été exercée sur testnet
+  (28 et 29/11), un paiement ayant été signé après une nouvelle connexion sous la nouvelle clé ; le retrait de l'ancienne clé n'a pas été revérifié depuis l'app. Un exercice local avec des clés jetables (28 sur 28, le vérificateur n'était pas le fournisseur)
   a montré qu'une clé retirée reste acceptée tant qu'un vérificateur garde l'ancien ensemble en cache ; la durée de cache
   chez le fournisseur n'a pas été mesurée.
 - Le contrôle du wallet a lieu à son enregistrement.
@@ -208,7 +206,7 @@ affirmée.
 | Instructions de financement inutilisables (autre réseau ou devise, mémo impossible à envoyer, autre montant, autre source) | Le retrait échoue **avant** que l'utilisateur paie. Un mémo texte demandé par le fournisseur est **accepté** et doit figurer sur le paiement | idem |
 | Paiement non conforme au retrait | Seul un paiement exact (adresse, montant, actif, mémo), depuis le wallet de l'utilisateur, avant expiration, une seule fois, peut le financer | idem |
 | Retrait vers le compte bancaire d'un autre | Compte et retrait filtrés par propriétaire ; clé d'idempotence obligatoire | idem |
-| Données conservées | L'API conserve les références du fournisseur **et aussi** le nom du titulaire, le nom de la banque, les quatre derniers caractères, les instructions de dépôt et les événements tels que reçus. Une expurgation planifiée des événements traités est déployée en **mode constat seulement : rien n'est encore effacé** | lecture du code, `bridge_webhook_retention.spec.ts` |
+| Données conservées | L'API conserve les références du fournisseur **et aussi** le nom du titulaire, le nom de la banque, les quatre derniers caractères, les instructions de dépôt et les événements tels que reçus. Une expurgation quotidienne des événements traités depuis plus de 90 jours a été activée en production le 2026-11-28 (rien d'assez ancien sur testnet ; premier passage observé en production le 2026-11-29, rien d’assez ancien non plus) | lecture du code, `bridge_webhook_retention.spec.ts` |
 
 Risque résiduel : Bridge est cru pour l'adresse de financement et les statuts de dépôt ; les opérations en monnaie
 s'arrêtent pendant une panne ; une compromission de la base exposerait les champs bancaires et d'identité conservés ;
@@ -276,8 +274,7 @@ Les deux téléphones échangent, par annonce BLE ou par NFC, une courte **réf�
 une devise et des indicateurs de rôle. Aucune clé, aucun jeton de session et aucune transaction signée ne passent par la
 radio. L'app du payeur relit ensuite la demande auprès de l'API et signe un paiement avec le wallet du payeur.
 Règlement : **P**, deux paiements classiques dans une transaction atomique ; **T**, un appel de contrat (§ 4.1 à 4.3).
-L'application décrite ici est le build 148 ; une modification plus récente fusionnée sur la branche de release n'est
-dans aucun build et n'est pas décrite.
+L'application décrite ici est le build 148 ; une modification plus récente est dans les builds 149 et 150 et n'est pas décrite. Sur le build 149, deux téléphones ont réalisé trois paiements testnet le 2026-11-28, chacun rapproché par le backend ; la liaison radio utilisée n'a pas été relevée. Une décision plus récente de l'équipe retire l'avertissement et le plafond de montant côté app affichés sans contact NFC vérifié ; ce changement n'est dans aucun build envoyé.
 
 | Scénario | Parade | Où | Preuve |
 | --- | --- | --- | --- |
@@ -361,14 +358,15 @@ audit externe achevé** ([périmètre d'audit](../docs/audit-scope-tap-to-pay.md
 2. **Points ouverts** (tableau ci-dessous). Certains comptent pour la sécurité des fonds des utilisateurs : ce document
    ne doit pas être lu comme disant qu'il ne reste que des points mineurs.
 3. **Écart de déploiement.** Les corrections backend du 2026-11-28 sont en production. Les modifications de
-   l'application fusionnées après le build 148 ne sont dans aucun build et ne sont pas revendiquées. Sur testnet, la
-   supervision a été vérifiée en partie (§ 7) ; les échanges depuis l'app sur testnet et un essai Tap-to-Pay à deux
-   appareils de cette révision ne sont pas prouvés.
+   l'application fusionnées après le build 148 sont dans les builds 149 et 150 ; seul le Tap-to-Pay a été essayé de nouveau sur deux téléphones (build 149), le reste n'est pas revendiqué. Sur testnet, la
+   supervision a été vérifiée en partie (§ 7) ; les échanges depuis l'app sur testnet ne couvrent qu'une paire ; un essai
+   Tap-to-Pay à deux appareils a été fait sur le build 149.
 4. **Le sponsor est une ressource unique** (§ 5.3).
 5. **Contrat sans audit externe** (§ 5.5).
 6. **Confiance dans les tiers** qui construisent des transactions ou rapportent des statuts (§ 4.5 à 4.7).
 7. **Les essais de bout en bout depuis l'app avec le wallet intégré** sur testnet couvrent un dépôt et un retrait de
-   rendement (2026-11-27, build de développement) ; ni les échanges, ni le Tap-to-Pay.
+   rendement (2026-11-27, build de développement), des échanges sur une paire (2026-11-28) et le Tap-to-Pay entre deux téléphones
+   (2026-11-28, build 149) ; pas toutes les fonctions.
 8. **Garde de retrait Earn sur le réseau public** : observée sur un seul retrait.
 
 ### 6.1 Faiblesses ouvertes
@@ -377,16 +375,17 @@ Menace, effet et état au 2026-11-28. Le détail d'exploitation est retiré.
 
 | # | Faiblesse ouverte | Effet | État et parade prévue |
 | --- | --- | --- | --- |
-| O1 | La présence de la personne n'est pas exigée sur toute action qui déplace des fonds, et le serveur ne la vérifie pas | Une personne tenant un appareil déverrouillé peut pouvoir déplacer des fonds | Ouvert. La biométrie s'applique quand elle est activée ; le PIN de l'app est conservé sur Tap-to-Pay, remboursement et sortie de caisse dans la dernière révision de l'app (aucun build). Pas de contrôle renforcé côté serveur |
-| O2 | L'app s'en remet au backend pour certaines valeurs qu'elle signe, dont le destinataire | Un backend compromis pourrait détourner un paiement | Réduit : sponsor et collecteur de frais inscrits dans la dernière révision de l'app (aucun build). Le destinataire vient toujours du serveur |
-| O3 | L'échange radio local peut être imité ou relayé | Le payeur peut se voir présenter la demande d'un tiers | Réduit dans la dernière révision de l'app (aucun build) ; non exclu. Destinataire et montant sont affichés avant confirmation |
+| O1 | La présence de la personne n'est pas exigée sur toute action qui déplace des fonds, et le serveur ne la vérifie pas | Une personne tenant un appareil déverrouillé peut pouvoir déplacer des fonds | Ouvert. La biométrie s'applique quand elle est activée ; dans les builds 149 et 150, le PIN de l'app ne couvre que Tap-to-Pay, remboursement et sortie de caisse ; la biométrie sinon le PIN sur toute action d'argent est rétablie dans le source de l'app, non compilée. Pas de contrôle renforcé côté serveur |
+| O2 | L'app s'en remet au backend pour certaines valeurs qu'elle signe, dont le destinataire | Un backend compromis pourrait détourner un paiement | Réduit : sponsor et collecteur de frais inscrits dans la dernière révision de l'app (builds 149 et 150). Le destinataire vient toujours du serveur |
+| O3 | L'échange radio local peut être imité ou relayé | Le payeur peut se voir présenter la demande d'un tiers | Réduit en partie ; non exclu. Un avertissement et un plafond côté app présents dans les builds 149 et 150 sont retirés par une décision plus récente de l'équipe (pas encore compilée). Destinataire et montant sont affichés avant confirmation |
 | O4 | La liaison à l'appareil n'est pas imposée à toutes les sessions | Une session volée est plus facile à réutiliser | Ouvert. L'imposer demande une migration des clients |
 | O5 | Un tiers peut retarder temporairement une demande de paiement | Disponibilité d'un paiement, aucun mouvement de fonds | Réduit ; ouvert |
-| O6 | La minimisation des données est incomplète : conservation des événements fournisseurs et des traces de requêtes, masquage par champs, informations d'annuaire visibles entre comptes | Exposition plus large si un compte ou la base est compromis | Réduit en partie (limite de débit, masquage élargi, expurgation en mode constat). Conservation et minimisation à compléter |
+| O6 | La minimisation des données est incomplète : conservation des événements fournisseurs et des traces de requêtes, masquage par champs, informations d'annuaire visibles entre comptes | Exposition plus large si un compte ou la base est compromis | Réduit en partie (limite de débit, masquage élargi, expurgation quotidienne activée). Conservation et minimisation à compléter |
 | O7 | Le durcissement de l'authentification entre services internes n'est pas terminé | Garantie d'intégrité plus faible entre services internes | Réduit (rejeux identiques refusés) ; l'étape restante dépend du service appelant |
 | O8 | Les règles de propriété du wallet ne sont pas toutes imposées (§ 4.4) | Un wallet pourrait être contrôlé d'une façon non détectée | Observation seule ; refus à décider après essais avec de vrais wallets |
-| O9 | La supervision n'a pas de sonde extérieure à l'hébergement, et les règles d'alerte n'ont pas été exercées en production | Une panne pourrait rester inaperçue plus longtemps | Sonde externe à mettre en place |
+| O9 | Les règles d'alerte n'ont pas été exercées en production (une sonde de santé externe tourne toutes les 30 minutes depuis le 2026-11-28) | Une panne couverte par une règle pourrait rester inaperçue plus longtemps que prévu | Sonde externe en place ; exercice des règles en production à faire |
 | O10 | Les constats de la revue interne d'infrastructure n'ont pas tous été revérifiés | Risque résiduel inconnu sur l'hébergement | À revérifier |
+| O11 | Les plafonds de montant ont été fortement relevés le 2026-11-28, par décision de l'équipe | Une panne, une compromission ou un appareil proche malveillant n'est plus borné par un montant faible | Accepté par l'équipe. Des plafonds serveur restent en place ; destinataire et montant sont affichés avant confirmation |
 
 ## 7. Supervision liée à ces vecteurs
 
@@ -411,7 +410,7 @@ Il n'y a ni collecte centrale complète des journaux ni journal d'audit signé.
 | --- | --- | --- |
 | Tests unitaires et d'intégration backend, source de production | 28/11 | 3161 unitaires réussis, 10 ignorés ; 999 d'intégration réussis, 3 ignorés |
 | Tests de l'app, source du build 148 `5d39d27` | 28/11 | 3985 réussis |
-| Tests de l'app, révision de release plus récente (fusionnée en `bce2515`, sans build) | 28/11 | 4180 réussis |
+| Tests de l'app, source des builds 149 et 150 (`d33a535` et le changement de numéro) | 28/11 | 4186 réussis |
 | Tests du contrat, commit `7dfeef7` ; reconstruction égale au bytecode déployé sur testnet | 26/11 | 33 réussis |
 | Contrôles en lecture seule sur le contrat testnet | 26/11 | 19 sur 19 (rapport, **public**) |
 | Jeton hostile sur le testnet | 28/11 | 53 sur 53 (transactions **publiques**) |
@@ -419,7 +418,7 @@ Il n'y a ni collecte centrale complète des journaux ni journal d'audit signé.
 | Garde de retrait Earn, fournisseur testnet, backend local ; un retrait sur le réseau principal | 28/11 | 14 envois confirmés sur 14 ; 1 sur 1 |
 | Rotation de la clé d'identité, locale, clés jetables | 28/11 | 28 sur 28 ; exercice testnet partiel, voir plus bas |
 | Pannes de fournisseurs sur le testnet déployé (Bridge, DeFindex) | 28/11 | Erreurs génériques, lectures toujours servies, reprise ; chemins liés à un wallet non exercés |
-| Rotation et compromission de la clé d’identité sur le testnet déployé | 28/11 | **Partiel** : ensemble de clés changé puis restauré, clé volée refusée ; acceptation d’une nouvelle clé par le fournisseur non montrée |
+| Rotation et compromission de la clé d’identité sur le testnet déployé | 28 et 29/11 | Rotation : paiement signé après connexion sous la nouvelle clé, clé d’origine rétablie ; retrait de l’ancienne clé non revérifié depuis l’app. Compromission **partielle** : clé volée refusée |
 | Panne de fournisseur, locale, source `107a0a0` | 28/11 | 154 sur 154 ; exercice déployé : voir plus bas |
 | Non exécutés | | Essais à deux appareils, audit externe, exercice de supervision en production |
 

@@ -2,11 +2,11 @@
 
 Revision of 2026-11-28 (Tranche 2). It replaces the version of 2026-11-26. A French version with the same content is in
 [`threat-model.fr.md`](threat-model.fr.md); if the two differ, this one prevails. The
-[checklist](../docs/security-checklist-tranche2.md) matching this revision was signed on 2026-11-28 with reservations.
+[checklist](../docs/security-checklist-tranche2.md) published in this repository was signed on 2026-11-28 for an earlier
+state of this revision.
 
 **What this revision is based on.** The backend in production since 2026-11-28 (`92c6a75`, running image read on the
-hosting side), the mobile app build 148 (`5d39d27`), and later app revisions merged on the release branch (up to
-`bce2515`) that **no build contains**: nothing in those later revisions is claimed here. Statements added or changed on 2026-11-28
+hosting side), the mobile app build 148 (`5d39d27`), and later app revisions (`d33a535`) shipped in builds 149 (testnet) and 150, submitted to TestFlight on 2026-11-28. On build 149, Tap-to-Pay was tried on two phones on testnet that day; **the other app changes are not claimed as verified here**. Statements added or changed on 2026-11-28
 were checked on that day. Others are carried over from the review of 2026-11-26; the backend tests that support them
 ran again on 2026-11-28 on the production source tree, but their code was not all read again. A third party was added
 after the first review for the address lookup of the bank account form; it is not covered here. The evidence files
@@ -41,7 +41,7 @@ cited below are not published in this repository; they are available on request.
 | V1 | Replay attacks, nonce validation | § 4.1 | Mitigated for the movement of funds; open item |
 | V2 | Reentrancy | § 4.2 | Mitigated on the testnet contract (platform rule, tested) |
 | V3 | Integer overflow | § 4.3 | Mitigated; residual risk stated |
-| V4 | Privy key compromise scenarios | § 4.4 | Partially mitigated: structural trust; key rotation and response not exercised; open item |
+| V4 | Privy key compromise scenarios | § 4.4 | Partially mitigated: structural trust; key rotation exercised on testnet, compromise response only in part; open item |
 | V5 | Bridge API failure modes | § 4.5 | Mitigated for integrity of money movements; availability and data risks remain; open item |
 | V6 | DeFindex API failure modes | § 4.6 | Partially mitigated; no fallback when the provider is down; open items |
 | V7 | Front-running on Stellar DEX swaps | § 4.7 | Loss bounded by the signed minimum received; exposure up to the tolerance remains; open items |
@@ -179,7 +179,7 @@ Residual risk:
 - **Structural.** With Privy custom authentication, "non-custodial" holds as long as this key and the API that reads it
   are not compromised.
 - Tokens signed outside the API with a stolen key would not appear in the API's own monitoring.
-- No hardware protection of the key is claimed. Key rotation was exercised only in part on testnet (2026-11-28): acceptance of a new key by the provider was not shown. A
+- No hardware protection of the key is claimed. Key rotation was exercised on testnet (2026-11-28 to 29), a payment being signed after a new sign-in under the new key; retiring the old key was not re-checked from the app. A
   local drill with throwaway keys (28 of 28, the verifier was not the provider) showed that a removed key stays accepted
   while a verifier still caches the old key set; the provider cache duration was not measured.
 - The wallet check runs when the wallet is registered.
@@ -204,7 +204,7 @@ P and T run the same Bridge code. Whether the feature is open in each environmen
 | Unusable funding instructions (other network or currency, memo that cannot be sent, other amount, other source) | The withdrawal fails **before** the user pays. A text memo asked by the provider is **accepted** and must be on the payment | same |
 | Payment that does not match the withdrawal | Only an exact payment (address, amount, asset, memo), from the user's wallet, before expiry, once, can fund it | same |
 | Withdrawal to another user's bank account | Bank account and withdrawal filtered by owner; idempotency key required | same |
-| Data at rest | The API stores provider references, **and also** the account holder name, bank name, last four characters, deposit instructions and the webhook events as received. A scheduled redaction of processed events is deployed in **report-only mode: nothing is erased yet** | code reading, `bridge_webhook_retention.spec.ts` |
+| Data at rest | The API stores provider references, **and also** the account holder name, bank name, last four characters, deposit instructions and the webhook events as received. A daily redaction of events processed more than 90 days ago was switched on in production on 2026-11-28 (nothing was old enough on testnet; first run observed in production on 2026-11-29, nothing old enough either) | code reading, `bridge_webhook_retention.spec.ts` |
 
 Residual risk: Bridge is trusted for the funding address and deposit statuses; fiat operations stop while Bridge is
 down; a database compromise would expose the stored banking and identity fields; a first failure drill ran on testnet on 2026-11-28 (provider calls refused cleanly, reads served); withdrawal creation and webhooks were not drilled against a
@@ -268,8 +268,7 @@ Residual risk:
 The two phones exchange, by BLE advertisement or NFC, a short **payment request reference**, an amount, a currency and
 role flags. No key, session token or signed transaction crosses the radio. The payer's app then fetches the request from
 the API and signs a payment with the payer's wallet. Settlement: **P**, two classic payments in one atomic transaction;
-**T**, one contract call (§ 4.1 to 4.3). The app described here is build 148; a later change merged on the release
-branch is in no build and is not described.
+**T**, one contract call (§ 4.1 to 4.3). The app described here is build 148; a later change is in builds 149 and 150 and is not described. On build 149, two phones completed three testnet payments on 2026-11-28, each matched by the backend; the radio link used was not recorded. A later decision of the team removes the warning and the app-side amount limit shown without verified NFC contact; that change is not in a submitted build.
 
 | Scenario | Mitigation | Where | Evidence |
 | --- | --- | --- | --- |
@@ -353,14 +352,14 @@ date: that bytecode is the testnet contract named above).
 1. **Trust in the identity key held by the API** (§ 4.4): the real limit of the non-custodial model.
 2. **Open items** (table below). Some of them matter for the safety of user funds: this document must not be read as
    saying that only minor points remain.
-3. **Deployment gap.** The backend corrections of 2026-11-28 are in production. App changes merged after build 148 are
-   in no build and are not claimed. On testnet, the monitoring was verified in part (§ 7); app swaps on testnet and a
-   two-device Tap-to-Pay test of this revision are not evidenced.
+3. **Deployment gap.** The backend corrections of 2026-11-28 are in production. App changes merged after build 148 are in builds 149 and 150; only Tap-to-Pay was tried again on two phones (build 149), and the others are not claimed. On testnet, the monitoring was verified in part (§ 7); app swaps on testnet cover one pair only; a two-device
+   Tap-to-Pay test was made on build 149.
 4. **Sponsor as a single resource** (§ 5.3).
 5. **Contract without external audit** (§ 5.5).
 6. **Trust in third parties** that build transactions or report statuses (§ 4.5 to 4.7).
 7. **End-to-end tests from the app with the embedded wallet** on testnet cover one yield deposit and withdrawal
-   (2026-11-27, development build); not swaps, not Tap-to-Pay.
+   (2026-11-27, development build), swaps on one pair (2026-11-28) and Tap-to-Pay between two phones
+   (2026-11-28, build 149); not every function.
 8. **Earn withdrawal guard on the public network**: observed on one withdrawal only.
 
 ### 6.1 Open weaknesses
@@ -369,16 +368,17 @@ Threat, effect and state on 2026-11-28. Exploitation detail is withheld.
 
 | # | Open weakness | Effect | State and planned mitigation |
 | --- | --- | --- | --- |
-| O1 | User presence is not enforced on every action that moves funds, and the server does not verify it | Someone holding an unlocked device may be able to move funds | Open. Biometrics apply where enabled; the app PIN is kept on Tap-to-Pay, refunds and terminal exit in the latest app revision (no build yet). Server-side step-up not built |
-| O2 | The app relies on the backend for some values it signs, including the payee | A compromised backend could redirect a payment | Reduced: sponsor and fee collector fixed in the latest app revision (no build yet). Payee still provided by the server |
-| O3 | Local radio exchange can be imitated or relayed | A payer may be shown another party's request | Reduced in the latest app revision (no build yet); not excluded. Payee and amount are shown before confirmation |
+| O1 | User presence is not enforced on every action that moves funds, and the server does not verify it | Someone holding an unlocked device may be able to move funds | Open. Biometrics apply where enabled; in builds 149 and 150 the app PIN covers only Tap-to-Pay, refunds and terminal exit; biometrics else PIN on every money action is restored in the app source, not built. Server-side step-up not built |
+| O2 | The app relies on the backend for some values it signs, including the payee | A compromised backend could redirect a payment | Reduced: sponsor and fee collector fixed in the latest app revision (builds 149 and 150). Payee still provided by the server |
+| O3 | Local radio exchange can be imitated or relayed | A payer may be shown another party's request | Partly reduced; not excluded. A warning and an app-side limit present in builds 149 and 150 are removed by a later team decision (not built yet). Payee and amount are shown before confirmation |
 | O4 | Device binding is not enforced for every session | A stolen session is easier to reuse | Open. Enforcement needs a client migration |
 | O5 | A third party may temporarily delay a payment request | Availability of one payment, no movement of funds | Reduced; open |
-| O6 | Data minimisation is incomplete: retention of provider events and request records, field-based masking, directory information visible between accounts | Wider exposure if an account or the database is compromised | Partly reduced (rate limit, wider masking, redaction in report-only mode). Retention and minimisation to be completed |
+| O6 | Data minimisation is incomplete: retention of provider events and request records, field-based masking, directory information visible between accounts | Wider exposure if an account or the database is compromised | Partly reduced (rate limit, wider masking, daily redaction switched on). Retention and minimisation to be completed |
 | O7 | Hardening of internal service authentication is not complete | Weaker integrity guarantee between internal services | Reduced (identical replays refused); remaining step needs the calling service |
 | O8 | Wallet ownership rules are not all enforced (§ 4.4) | A wallet could be controlled in a way not detected | Observation only; refusal to be decided after tests with real wallets |
-| O9 | Monitoring has no probe outside the hosting, and alert rules were not exercised in production | An outage could go unnoticed for longer | External probe to be set up |
+| O9 | Alert rules were not exercised in production (an external health probe runs every 30 minutes since 2026-11-28) | A failure covered by a rule could go unnoticed longer than expected | External probe in place; production exercise of the rules to be done |
 | O10 | Not all findings of the internal infrastructure review were verified again | Unknown residual risk on hosting | To be re-verified |
+| O11 | Amount ceilings were raised to very high values on 2026-11-28, by decision of the team | A fault, a compromise or a rogue nearby device is no longer bounded by a low amount | Accepted by the team. Server ceilings remain in place; payee and amount are shown before confirmation |
 
 ## 7. Monitoring related to these vectors
 
@@ -403,7 +403,7 @@ There is no complete central log collection and no signed audit log.
 | --- | --- | --- |
 | Backend unit and integration tests, production source tree | 11-28 | 3161 unit passed, 10 skipped; 999 integration passed, 3 skipped |
 | Mobile app tests, build 148 source `5d39d27` | 11-28 | 3985 passed |
-| Mobile app tests, later release revision (merged as `bce2515`, no build) | 11-28 | 4180 passed |
+| Mobile app tests, source of builds 149 and 150 (`d33a535` and its build number change) | 11-28 | 4186 passed |
 | Contract tests, commit `7dfeef7`; rebuild equal to the deployed testnet bytecode | 11-26 | 33 passed |
 | Read-only checks on the live testnet contract | 11-26 | 19 of 19 (report, **public**) |
 | Hostile token on the live testnet | 11-28 | 53 of 53 (transactions **public**) |
@@ -411,7 +411,7 @@ There is no complete central log collection and no signed audit log.
 | Yield withdrawal guard, testnet provider, local backend; one public network withdrawal | 11-28 | 14 of 14 sends confirmed; 1 of 1 |
 | Identity key rotation, local, throwaway keys | 11-28 | 28 of 28; testnet exercise in part, see next rows |
 | Provider outages on the deployed testnet (Bridge, DeFindex) | 11-28 | Generic errors, reads still served, recovery; wallet-dependent paths not exercised |
-| Identity key rotation and compromise on the deployed testnet | 11-28 | **Partial**: key set switched and restored, stolen key refused; acceptance of a new key by the provider not shown |
+| Identity key rotation and compromise on the deployed testnet | 11-28 to 29 | Rotation: payment signed after sign-in under the new key, original restored; old key retirement not re-checked from the app. Compromise **partial**: stolen key refused |
 | Provider outage, local, source `107a0a0` | 11-28 | 154 of 154; deployed exercise: see next rows |
 | Not run | | Two-device tests, external audit, production monitoring exercise |
 

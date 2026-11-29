@@ -2,7 +2,7 @@
 
 Révision du 2026-11-28 (tranche 2). Elle remplace la version du 2026-11-26. Traduction de
 [`threat-model.md`](threat-model.md) ; en cas d'écart, la version anglaise prévaut. La
-[checklist](../docs/security-checklist-tranche2.fr.md) publiée dans ce dépôt a été signée le 2026-11-28 pour un état antérieur de cette révision.
+[checklist](../docs/security-checklist-tranche2.fr.md) publiée dans ce dépôt correspond à cette révision et a été signée le 2026-11-29 avec réserves.
 
 **Sur quoi repose cette révision.** Le backend en production depuis le 2026-11-28 (`92c6a75`, image exécutée relevée
 côté hébergement), le build 148 de l'application mobile (`5d39d27`), et des révisions plus récentes de l'application (`d33a535`), livrées dans les builds 149 (testnet) et 150, envoyés à TestFlight le 2026-11-28. Sur le build 149, le Tap-to-Pay a été essayé le jour même sur deux téléphones sur testnet ; **les autres modifications de l'app ne sont pas revendiquées comme vérifiées ici**. Les affirmations ajoutées ou modifiées le 2026-11-28 ont été vérifiées ce jour-là. Les autres sont reprises de la
